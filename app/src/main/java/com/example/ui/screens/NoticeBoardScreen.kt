@@ -1,0 +1,290 @@
+package com.example.ui.screens
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.local.BrandingSettingsEntity
+import com.example.data.local.CollegeNoticeEntity
+import com.example.ui.AcademicCatalogState
+import com.example.ui.components.CollegeCrestLogo
+import com.example.ui.components.PdfPagePreviewDialog
+import com.example.util.PdfExportUtils
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+private enum class NoticeCategoryFilter(val key: String, val label: String) {
+    ALL("ALL", "All"),
+    EXAM_ROUTINE("EXAM_ROUTINE", "Exam Routine"),
+    HOLIDAY("HOLIDAY", "Holiday"),
+    ANNOUNCEMENT("ANNOUNCEMENT", "Announcements"),
+    PDF_NOTICE("PDF_NOTICE", "PDF Notice")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoticeBoardScreen(
+    catalog: AcademicCatalogState,
+    branding: BrandingSettingsEntity,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var selectedFilter by remember { mutableStateOf(NoticeCategoryFilter.ALL) }
+    var expandedNoticeId by remember { mutableStateOf<String?>(null) }
+    var previewPdfPair by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingSaveFile by remember { mutableStateOf<File?>(null) }
+
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        val src = pendingSaveFile
+        if (uri != null && src != null) {
+            scope.launch {
+                val res = PdfExportUtils.copyFileToUri(context, src, uri)
+                Toast.makeText(
+                    context,
+                    if (res.isSuccess) "College notice PDF saved." else "Failed saving PDF.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    BackHandler { onBack() }
+
+    val visibleNotices = remember(catalog.collegeNotices, selectedFilter) {
+        catalog.collegeNotices.filter { notice ->
+            selectedFilter == NoticeCategoryFilter.ALL || notice.category == selectedFilter.key
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+    ) {
+        TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color(0xFF071D4E),
+                titleContentColor = Color.White,
+                navigationIconContentColor = Color.White
+            ),
+            navigationIcon = {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("notice_board_back")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            },
+            title = {
+                Column {
+                    Text("College Notice Board", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Exam Routine, Holiday, Announcements & PDF Notice",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFF7C331)
+                    )
+                }
+            }
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NoticeCategoryFilter.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedFilter == cat,
+                            onClick = { selectedFilter = cat },
+                            label = { Text(cat.label) },
+                            modifier = Modifier.testTag("notice_filter_${cat.key.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            if (visibleNotices.isEmpty()) {
+                item {
+                    EmptyIllustrationCard("No college notices published in this category yet.")
+                }
+            } else {
+                items(visibleNotices, key = { it.id }) { notice ->
+                    val isExpanded = expandedNoticeId == notice.id
+                    NoticeBoardCard(
+                        notice = notice,
+                        branding = branding,
+                        isExpanded = isExpanded,
+                        onToggleExpand = {
+                            expandedNoticeId = if (isExpanded) null else notice.id
+                        },
+                        onViewPdf = {
+                            if (!notice.pdfPath.isNullOrBlank() && File(notice.pdfPath).exists()) {
+                                previewPdfPair = notice.pdfPath to (notice.pdfFileName ?: "${notice.title}.pdf")
+                            } else {
+                                scope.launch {
+                                    val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
+                                    val res = PdfExportUtils.generateFormattedDocumentPdfFile(
+                                        context = context,
+                                        fileNamePrefix = "notice_${notice.id}",
+                                        heading = notice.title,
+                                        subtitle = "Published by ${notice.publishedBy} • $dateStr",
+                                        body = "${notice.summary}\n\n${notice.body}"
+                                    )
+                                    res.getOrNull()?.let { f ->
+                                        previewPdfPair = f.absolutePath to "${notice.title}.pdf"
+                                    }
+                                }
+                            }
+                        },
+                        onSavePdf = {
+                            scope.launch {
+                                val existing = notice.pdfPath?.let(::File)?.takeIf { it.exists() }
+                                val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
+                                val file = existing ?: PdfExportUtils.generateFormattedDocumentPdfFile(
+                                    context = context,
+                                    fileNamePrefix = "notice_${notice.id}",
+                                    heading = notice.title,
+                                    subtitle = "Published by ${notice.publishedBy} • $dateStr",
+                                    body = "${notice.summary}\n\n${notice.body}"
+                                ).getOrNull()
+                                if (file != null) {
+                                    pendingSaveFile = file
+                                    savePdfLauncher.launch("College_Notice_${notice.id}.pdf")
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    previewPdfPair?.let { (path, name) ->
+        PdfPagePreviewDialog(pdfPath = path, fileName = name, onDismiss = { previewPdfPair = null })
+    }
+}
+
+@Composable
+private fun NoticeBoardCard(
+    notice: CollegeNoticeEntity,
+    branding: BrandingSettingsEntity,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onViewPdf: () -> Unit,
+    onSavePdf: () -> Unit
+) {
+    val dateLabel = remember(notice.publishedAt) {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
+    }
+    val categoryColor = when (notice.category) {
+        "EXAM_ROUTINE" -> Color(0xFF0A2E73)
+        "HOLIDAY" -> Color(0xFF0E7C5B)
+        "PDF_NOTICE" -> Color(0xFFD93025)
+        else -> Color(0xFFB56E00)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (notice.isPinned) 2.dp else 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand)
+            .testTag("notice_card_${notice.id}")
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                CollegeCrestLogo(
+                    logoPath = branding.activeLogoPath,
+                    size = 46.dp,
+                    showGoldRing = true
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                color = categoryColor.copy(alpha = 0.12f),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(
+                                    text = notice.category.replace('_', ' '),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = categoryColor,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (notice.isPinned) {
+                                Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = Color(0xFFD99800), modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(notice.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(notice.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            AnimatedVisibility(visible = isExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HorizontalDivider()
+                    Text(notice.body, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Issued by: ${notice.publishedBy}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onViewPdf, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("View PDF Notice")
+                        }
+                        Button(onClick = onSavePdf, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save PDF")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

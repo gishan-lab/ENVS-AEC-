@@ -1,0 +1,37 @@
+package com.example.ai
+
+import com.example.data.local.QuestionEntity
+import com.example.data.local.StudyMaterialEntity
+import com.example.util.ValidatedPdfResult
+
+data class AiConversionResult(
+    val material: StudyMaterialEntity,
+    val generatedQuestions: List<QuestionEntity>,
+    val isSamplePlaceholder: Boolean,
+    val noticeBanner: String
+)
+
+interface AiStudyRepository {
+    val isLiveAiConnected: Boolean
+    val statusNotice: String
+
+    suspend fun convertPdfToStudyMaterial(
+        pdfResult: ValidatedPdfResult,
+        chapterId: String,
+        subjectId: String,
+        semesterId: String,
+        courseId: String,
+        chapterTitle: String,
+        adminUserId: String
+    ): Result<AiConversionResult>
+
+    suspend fun generateChapterStudyPack(
+        chapterId: String,
+        subjectId: String,
+        semesterId: String,
+        courseId: String,
+        chapterTitle: String,
+        sourceNotes: String,
+        adminUserId: String
+    ): Result<AiConversionResult>
+}

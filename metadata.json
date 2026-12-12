@@ -1,0 +1,6 @@
+{
+  "name": "ENVS / AEC®",
+  "description": "ENVS / AEC® Smart Learning Platform for Bankim Sardar College coursework — Learn • Practice • Achieve.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
