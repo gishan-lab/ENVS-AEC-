@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AppPreferences
 import com.example.data.local.CreatorProfileEntity
@@ -26,6 +27,7 @@ import com.example.data.repository.OtpDispatch
 import com.example.ui.ScholarViewModel
 import com.example.ui.StudentPrivateState
 import com.example.util.BrandConstants
+import com.example.util.NumericInputGuard
 import com.example.util.PrivacyStrings
 import com.example.util.authStringsFor
 
@@ -513,7 +515,8 @@ fun AccountDeletionDialog(
     var password by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var pendingOtp by remember { mutableStateOf<OtpDispatch?>(null) }
-    var otpInput by remember { mutableStateOf("") }
+    var otpInput by remember { mutableStateOf(TextFieldValue("")) }
+    val otpGuard = remember { NumericInputGuard(maxLength = 6) }
     var otpError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -552,8 +555,11 @@ fun AccountDeletionDialog(
                             onClick = {
                                 otpError = null
                                 viewModel.requestAccountActionOtp(currentLanguage) { res ->
-                                    res.onSuccess { pendingOtp = it }
-                                        .onFailure { otpError = it.message }
+                                    res.onSuccess {
+                                        pendingOtp = it
+                                        otpInput = TextFieldValue("")
+                                        otpGuard.reset()
+                                    }.onFailure { otpError = it.message }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -573,7 +579,10 @@ fun AccountDeletionDialog(
                         }
                         OutlinedTextField(
                             value = otpInput,
-                            onValueChange = { otpInput = it.filter { ch -> ch.isDigit() }.take(6); otpError = null },
+                            onValueChange = { incoming ->
+                                otpInput = otpGuard.sanitize(otpInput, incoming)
+                                otpError = null
+                            },
                             label = { Text(authStrings.enterOtpHint) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -597,12 +606,12 @@ fun AccountDeletionDialog(
                             }
                         } else {
                             val challenge = pendingOtp ?: return@OutlinedButton
-                            viewModel.requestAccountDeletionReviewWithOtp(challenge.challengeId, otpInput, reason, currentLanguage) { ok ->
+                            viewModel.requestAccountDeletionReviewWithOtp(challenge.challengeId, otpInput.text, reason, currentLanguage) { ok ->
                                 if (ok) onDismiss()
                             }
                         }
                     },
-                    enabled = usesPassword || (pendingOtp != null && otpInput.length == 6),
+                    enabled = usesPassword || (pendingOtp != null && otpInput.text.length == 6),
                     modifier = Modifier.fillMaxWidth().testTag("privacy_request_deletion_btn")
                 ) { Text("Submit Request to Admin") }
                 Button(
@@ -616,7 +625,7 @@ fun AccountDeletionDialog(
                             }
                         } else {
                             val challenge = pendingOtp ?: return@Button
-                            viewModel.deleteStudentAccountWithOtp(challenge.challengeId, otpInput, currentLanguage) { ok ->
+                            viewModel.deleteStudentAccountWithOtp(challenge.challengeId, otpInput.text, currentLanguage) { ok ->
                                 if (ok) {
                                     onDismiss()
                                     onAccountDeleted()
@@ -624,7 +633,7 @@ fun AccountDeletionDialog(
                             }
                         }
                     },
-                    enabled = usesPassword || (pendingOtp != null && otpInput.length == 6),
+                    enabled = usesPassword || (pendingOtp != null && otpInput.text.length == 6),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.fillMaxWidth().testTag("privacy_delete_now_btn")
                 ) { Text("Delete Account & Data Now") }

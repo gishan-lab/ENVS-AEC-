@@ -27,10 +27,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ import com.example.ui.components.CollegeCrestLogo
 import com.example.util.BrandConstants
 import com.example.util.LocalAppStrings
 import com.example.util.LocalAuthStrings
+import com.example.util.NumericInputGuard
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -78,11 +81,16 @@ fun AuthScreen(
 
     var mode by remember { mutableStateOf(AuthScreenMode.STUDENT_LOGIN) }
 
-    // Student Login & Registration fields
-    var loginMobile by remember { mutableStateOf("") }
-    var regFullName by remember { mutableStateOf("") }
-    var regMobile by remember { mutableStateOf("") }
-    var regDob by remember { mutableStateOf("") }
+    // Student Login & Registration fields (TextFieldValue + NumericInputGuard prevents double-digit echo)
+    var loginMobile by remember { mutableStateOf(TextFieldValue("")) }
+    var regFullName by remember { mutableStateOf(TextFieldValue("")) }
+    var regMobile by remember { mutableStateOf(TextFieldValue("")) }
+    var regDob by remember { mutableStateOf(TextFieldValue("")) }
+
+    val loginMobileGuard = remember { NumericInputGuard(maxLength = 15) }
+    val regMobileGuard = remember { NumericInputGuard(maxLength = 15) }
+    val regDobGuard = remember { NumericInputGuard(maxLength = 10, allowDateSeparators = true) }
+    val otpGuard = remember { NumericInputGuard(maxLength = 6) }
 
     // Default academic assignment (customizable anytime inside Profile Settings)
     val defaultCourseId = catalog.courses.firstOrNull()?.id ?: "course_ba"
@@ -94,7 +102,7 @@ fun AuthScreen(
     // OTP challenge state
     var pendingOtp by remember { mutableStateOf<OtpDispatch?>(null) }
     var otpTarget by remember { mutableStateOf<OtpFlowTarget?>(null) }
-    var otpInput by remember { mutableStateOf("") }
+    var otpInput by remember { mutableStateOf(TextFieldValue("")) }
 
     // Date picker state
     var showDobPicker by remember { mutableStateOf(false) }
@@ -115,7 +123,8 @@ fun AuthScreen(
         if (pendingOtp != null) {
             pendingOtp = null
             otpTarget = null
-            otpInput = ""
+            otpInput = TextFieldValue("")
+            otpGuard.reset()
             feedbackError = null
         } else {
             mode = AuthScreenMode.STUDENT_LOGIN
@@ -199,7 +208,8 @@ fun AuthScreen(
                                         if (pendingOtp != null) {
                                             pendingOtp = null
                                             otpTarget = null
-                                            otpInput = ""
+                                            otpInput = TextFieldValue("")
+                                            otpGuard.reset()
                                             feedbackError = null
                                         } else {
                                             mode = AuthScreenMode.STUDENT_LOGIN
@@ -447,7 +457,7 @@ fun AuthScreen(
                             otpDispatch = activeOtp,
                             otpValue = otpInput,
                             onOtpChange = { updated ->
-                                otpInput = updated.filter { it.isDigit() }.take(6)
+                                otpInput = otpGuard.sanitize(otpInput, updated)
                                 feedbackError = null
                             },
                             isBusy = isBusy,
@@ -457,8 +467,8 @@ fun AuthScreen(
                                     OtpFlowTarget.LOGIN -> {
                                         viewModel.verifyStudentLoginOtp(
                                             challengeId = activeOtp.challengeId,
-                                            otp = otpInput,
-                                            mobileNumber = loginMobile,
+                                            otp = otpInput.text,
+                                            mobileNumber = loginMobile.text,
                                             language = currentLanguage
                                         ) { res ->
                                             if (res.isFailure) {
@@ -469,10 +479,10 @@ fun AuthScreen(
                                     OtpFlowTarget.REGISTER -> {
                                         viewModel.verifyRegistrationOtpAndCreateStudent(
                                             challengeId = activeOtp.challengeId,
-                                            otp = otpInput,
-                                            fullName = regFullName,
-                                            mobileNumber = regMobile,
-                                            rawDob = regDob,
+                                            otp = otpInput.text,
+                                            fullName = regFullName.text,
+                                            mobileNumber = regMobile.text,
+                                            rawDob = regDob.text,
                                             courseId = defaultCourseId,
                                             universityId = defaultUnivId,
                                             semesterId = defaultSemId,
@@ -487,16 +497,17 @@ fun AuthScreen(
                             },
                             onResend = {
                                 feedbackError = null
-                                otpInput = ""
+                                otpInput = TextFieldValue("")
+                                otpGuard.reset()
                                 when (activeTarget) {
                                     OtpFlowTarget.LOGIN -> {
-                                        viewModel.requestStudentLoginOtp(loginMobile, currentLanguage) { res ->
+                                        viewModel.requestStudentLoginOtp(loginMobile.text, currentLanguage) { res ->
                                             res.onSuccess { pendingOtp = it }
                                                 .onFailure { feedbackError = it.message }
                                         }
                                     }
                                     OtpFlowTarget.REGISTER -> {
-                                        viewModel.requestStudentRegistrationOtp(regFullName, regMobile, regDob, currentLanguage) { res ->
+                                        viewModel.requestStudentRegistrationOtp(regFullName.text, regMobile.text, regDob.text, currentLanguage) { res ->
                                             res.onSuccess { pendingOtp = it }
                                                 .onFailure { feedbackError = it.message }
                                         }
@@ -506,7 +517,8 @@ fun AuthScreen(
                             onChangeDetails = {
                                 pendingOtp = null
                                 otpTarget = null
-                                otpInput = ""
+                                otpInput = TextFieldValue("")
+                                otpGuard.reset()
                                 feedbackError = null
                             }
                         )
@@ -535,8 +547,8 @@ fun AuthScreen(
 
                                         OutlinedTextField(
                                             value = loginMobile,
-                                            onValueChange = {
-                                                loginMobile = it
+                                            onValueChange = { incoming ->
+                                                loginMobile = loginMobileGuard.sanitize(loginMobile, incoming)
                                                 feedbackError = null
                                             },
                                             label = { Text(authStrings.enterMobileHint) },
@@ -547,7 +559,7 @@ fun AuthScreen(
                                                     tint = navyMid
                                                 )
                                             },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true,
                                             shape = RoundedCornerShape(18.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
@@ -568,11 +580,12 @@ fun AuthScreen(
                                             onClick = {
                                                 feedbackError = null
                                                 feedbackSuccess = null
-                                                viewModel.requestStudentLoginOtp(loginMobile, currentLanguage) { res ->
+                                                viewModel.requestStudentLoginOtp(loginMobile.text, currentLanguage) { res ->
                                                     res.onSuccess { dispatch ->
                                                         pendingOtp = dispatch
                                                         otpTarget = OtpFlowTarget.LOGIN
-                                                        otpInput = ""
+                                                        otpInput = TextFieldValue("")
+                                                        otpGuard.reset()
                                                     }.onFailure { err ->
                                                         feedbackError = err.message
                                                     }
@@ -770,8 +783,8 @@ fun AuthScreen(
 
                                                 OutlinedTextField(
                                                     value = regMobile,
-                                                    onValueChange = {
-                                                        regMobile = it
+                                                    onValueChange = { incoming ->
+                                                        regMobile = regMobileGuard.sanitize(regMobile, incoming)
                                                         feedbackError = null
                                                     },
                                                     label = { Text(authStrings.enterMobileHint) },
@@ -782,7 +795,7 @@ fun AuthScreen(
                                                             tint = navyMid
                                                         )
                                                     },
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                     singleLine = true,
                                                     shape = RoundedCornerShape(16.dp),
                                                     colors = OutlinedTextFieldDefaults.colors(
@@ -798,8 +811,8 @@ fun AuthScreen(
 
                                                 OutlinedTextField(
                                                     value = regDob,
-                                                    onValueChange = {
-                                                        regDob = it
+                                                    onValueChange = { incoming ->
+                                                        regDob = regDobGuard.sanitize(regDob, incoming)
                                                         feedbackError = null
                                                     },
                                                     label = { Text(authStrings.selectDobHint) },
@@ -845,15 +858,16 @@ fun AuthScreen(
                                                     onClick = {
                                                         feedbackError = null
                                                         viewModel.requestStudentRegistrationOtp(
-                                                            fullName = regFullName,
-                                                            mobileNumber = regMobile,
-                                                            rawDob = regDob,
+                                                            fullName = regFullName.text,
+                                                            mobileNumber = regMobile.text,
+                                                            rawDob = regDob.text,
                                                             language = currentLanguage
                                                         ) { res ->
                                                             res.onSuccess { dispatch ->
                                                                 pendingOtp = dispatch
                                                                 otpTarget = OtpFlowTarget.REGISTER
-                                                                otpInput = ""
+                                                                otpInput = TextFieldValue("")
+                                                                otpGuard.reset()
                                                             }.onFailure { err ->
                                                                 feedbackError = err.message
                                                             }
@@ -1147,7 +1161,9 @@ fun AuthScreen(
                             val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
                                 timeZone = TimeZone.getTimeZone("UTC")
                             }
-                            regDob = fmt.format(Date(millis))
+                            val formatted = fmt.format(Date(millis))
+                            regDob = TextFieldValue(formatted, TextRange(formatted.length))
+                            regDobGuard.reset()
                             feedbackError = null
                         }
                         showDobPicker = false
@@ -1170,8 +1186,8 @@ fun AuthScreen(
 @Composable
 private fun OtpVerificationCard(
     otpDispatch: OtpDispatch,
-    otpValue: String,
-    onOtpChange: (String) -> Unit,
+    otpValue: TextFieldValue,
+    onOtpChange: (TextFieldValue) -> Unit,
     isBusy: Boolean,
     onVerify: () -> Unit,
     onResend: () -> Unit,
@@ -1266,7 +1282,7 @@ private fun OtpVerificationCard(
             RoyalGoldButton(
                 text = authStrings.verifyAndContinueButton,
                 icon = Icons.Default.VerifiedUser,
-                enabled = !isBusy && otpValue.length == 6,
+                enabled = !isBusy && otpValue.text.length == 6,
                 onClick = onVerify,
                 modifier = Modifier.testTag("verify_otp_button")
             )

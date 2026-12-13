@@ -27,10 +27,9 @@ import com.example.data.model.UserRole
 import com.example.ui.ScholarViewModel
 import com.example.ui.components.BrandLoadingOverlay
 import com.example.ui.components.BrandSplashScreen
-import com.example.ui.components.CollegeCrestLogo
+import com.example.ui.components.PremiumCurvedBottomNavigation
 import com.example.ui.screens.*
 import com.example.ui.theme.ScholarHubTheme
-import com.example.util.BrandConstants
 import com.example.util.LocalAppStrings
 import com.example.util.LocalAuthStrings
 import com.example.util.authStringsFor
@@ -136,6 +135,7 @@ class MainActivity : ComponentActivity() {
                                 var studyOpenBookmarks by remember { mutableStateOf(false) }
                                 var studyOpenUploads by remember { mutableStateOf(false) }
                                 var mockTestShowAttempts by remember { mutableStateOf(false) }
+                                var jumpAttemptId by remember { mutableStateOf<String?>(null) }
                                 var showAboutCreator by remember { mutableStateOf(false) }
                                 var showPrivacy by remember { mutableStateOf(false) }
                                 var showPyqPapers by remember { mutableStateOf(false) }
@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                             viewModel = viewModel,
                                             onNavigateToMockTests = {
                                                 showAchievements = false
+                                                jumpAttemptId = null
                                                 mockTestShowAttempts = false
                                                 navigateToTab(ROUTE_MOCK_TEST)
                                             },
@@ -268,124 +269,42 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     Scaffold(
                                         snackbarHost = { SnackbarHost(snackbarHostState) },
-                                        contentWindowInsets = WindowInsets.safeDrawing,
-                                        topBar = {
-                                            TopAppBar(
-                                                colors = TopAppBarDefaults.topAppBarColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                title = {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                    ) {
-                                                        if (branding.showOnTopBar) {
-                                                            CollegeCrestLogo(
-                                                                logoPath = branding.activeLogoPath,
-                                                                size = 36.dp,
-                                                                showGoldRing = true,
-                                                                modifier = Modifier.testTag("dashboard_topbar_logo")
-                                                            )
-                                                        }
-                                                        Column {
-                                                            Text(
-                                                                text = BrandConstants.COLLEGE_NAME,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.secondary,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                            Text(
-                                                                text = BrandConstants.PLATFORM_TITLE,
-                                                                style = MaterialTheme.typography.titleMedium,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            )
-                                        },
+                                        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                                         bottomBar = {
-                                            NavigationBar(
-                                                windowInsets = WindowInsets.navigationBars
-                                            ) {
-                                                NavigationBarItem(
-                                                    selected = currentRoute == ROUTE_HOME,
-                                                    onClick = { navigateToTab(ROUTE_HOME) },
-                                                    icon = {
-                                                        Icon(
-                                                            if (currentRoute == ROUTE_HOME) Icons.Filled.Home else Icons.Outlined.Home,
-                                                            contentDescription = strings.navHome
-                                                        )
-                                                    },
-                                                    label = { Text(strings.navHome, maxLines = 1) },
-                                                    modifier = Modifier.testTag("nav_home")
-                                                )
-                                                NavigationBarItem(
-                                                    selected = currentRoute == ROUTE_STUDY,
-                                                    onClick = {
-                                                        jumpChapterId = null
-                                                        studySearchQuery = ""
-                                                        studyReaderTab = ChapterReaderTab.ALL
-                                                        studyOpenBookmarks = false
-                                                        studyOpenUploads = false
-                                                        navigateToTab(ROUTE_STUDY)
-                                                    },
-                                                    icon = {
-                                                        Icon(
-                                                            if (currentRoute == ROUTE_STUDY) Icons.AutoMirrored.Filled.MenuBook else Icons.Outlined.MenuBook,
-                                                            contentDescription = strings.navStudy
-                                                        )
-                                                    },
-                                                    label = { Text(strings.navStudy, maxLines = 1) },
-                                                    modifier = Modifier.testTag("nav_study")
-                                                )
-                                                NavigationBarItem(
-                                                    selected = currentRoute == ROUTE_MOCK_TEST,
-                                                    onClick = {
-                                                        mockTestShowAttempts = false
-                                                        navigateToTab(ROUTE_MOCK_TEST)
-                                                    },
-                                                    icon = {
-                                                        Icon(
-                                                            if (currentRoute == ROUTE_MOCK_TEST) Icons.Filled.Quiz else Icons.Outlined.Quiz,
-                                                            contentDescription = strings.navMockTest
-                                                        )
-                                                    },
-                                                    label = { Text(strings.navMockTest, maxLines = 1) },
-                                                    modifier = Modifier.testTag("nav_mock_test")
-                                                )
-                                                NavigationBarItem(
-                                                    selected = currentRoute == ROUTE_HISTORY,
-                                                    onClick = { navigateToTab(ROUTE_HISTORY) },
-                                                    icon = {
-                                                        Icon(
-                                                            if (currentRoute == ROUTE_HISTORY) Icons.Filled.History else Icons.Outlined.History,
-                                                            contentDescription = strings.navHistory
-                                                        )
-                                                    },
-                                                    label = { Text(strings.navHistory, maxLines = 1) },
-                                                    modifier = Modifier.testTag("nav_history")
-                                                )
-                                                NavigationBarItem(
-                                                    selected = currentRoute == ROUTE_PROFILE,
-                                                    onClick = { navigateToTab(ROUTE_PROFILE) },
-                                                    icon = {
-                                                        Icon(
-                                                            if (currentRoute == ROUTE_PROFILE) Icons.Filled.Person else Icons.Outlined.Person,
-                                                            contentDescription = strings.navProfile
-                                                        )
-                                                    },
-                                                    label = { Text(strings.navProfile, maxLines = 1) },
-                                                    modifier = Modifier.testTag("nav_profile")
-                                                )
-                                            }
+                                            PremiumCurvedBottomNavigation(
+                                                currentRoute = currentRoute,
+                                                studyLabel = strings.navStudy,
+                                                testLabel = strings.navMockTest,
+                                                homeLabel = strings.navHome,
+                                                historyLabel = strings.navHistory,
+                                                profileLabel = strings.navProfile,
+                                                showKnowledgeFooter = currentRoute == ROUTE_HOME,
+                                                onSelectStudy = {
+                                                    jumpChapterId = null
+                                                    studySearchQuery = ""
+                                                    studyReaderTab = ChapterReaderTab.ALL
+                                                    studyOpenBookmarks = false
+                                                    studyOpenUploads = false
+                                                    navigateToTab(ROUTE_STUDY)
+                                                },
+                                                onSelectTest = {
+                                                    jumpAttemptId = null
+                                                    mockTestShowAttempts = false
+                                                    navigateToTab(ROUTE_MOCK_TEST)
+                                                },
+                                                onSelectHome = { navigateToTab(ROUTE_HOME) },
+                                                onSelectHistory = { navigateToTab(ROUTE_HISTORY) },
+                                                onSelectProfile = { navigateToTab(ROUTE_PROFILE) }
+                                            )
                                         }
                                     ) { innerPadding ->
                                         NavHost(
                                             navController = navController,
                                             startDestination = ROUTE_HOME,
-                                            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(innerPadding)
+                                                .consumeWindowInsets(innerPadding)
                                         ) {
                                             composable(ROUTE_HOME) {
                                                 HomeDashboardScreen(
@@ -395,15 +314,7 @@ class MainActivity : ComponentActivity() {
                                                     branding = branding,
                                                     currentLanguage = preferences.language,
                                                     viewModel = viewModel,
-                                                    onOpenSubject = { subject ->
-                                                        jumpSubjectId = subject.id
-                                                        jumpChapterId = null
-                                                        studySearchQuery = ""
-                                                        studyReaderTab = ChapterReaderTab.ALL
-                                                        studyOpenBookmarks = false
-                                                        studyOpenUploads = false
-                                                        navigateToTab(ROUTE_STUDY)
-                                                    },
+                                                    allVerifiedAttempts = allVerifiedAttempts,
                                                     onResumeChapter = { chapterId ->
                                                         jumpChapterId = chapterId
                                                         studyReaderTab = ChapterReaderTab.ALL
@@ -411,16 +322,9 @@ class MainActivity : ComponentActivity() {
                                                         studyOpenUploads = false
                                                         navigateToTab(ROUTE_STUDY)
                                                     },
-                                                    onSearchStudy = { query ->
-                                                        studySearchQuery = query
-                                                        jumpChapterId = null
-                                                        jumpSubjectId = null
-                                                        studyOpenBookmarks = false
-                                                        studyOpenUploads = false
-                                                        navigateToTab(ROUTE_STUDY)
-                                                    },
                                                     onNavigateToStudy = {
                                                         jumpChapterId = null
+                                                        jumpSubjectId = null
                                                         studySearchQuery = ""
                                                         studyReaderTab = ChapterReaderTab.ALL
                                                         studyOpenBookmarks = false
@@ -428,24 +332,28 @@ class MainActivity : ComponentActivity() {
                                                         navigateToTab(ROUTE_STUDY)
                                                     },
                                                     onNavigateToAiStudy = {
-                                                        val firstChap = catalog.approvedChapters.firstOrNull { ch ->
-                                                            catalog.approvedMaterials.any { it.chapterId == ch.id }
-                                                        } ?: catalog.approvedChapters.firstOrNull()
-                                                        jumpChapterId = firstChap?.id
+                                                        val latestChap = studentState.readingProgress.firstOrNull()?.chapterId
+                                                            ?.takeIf { id -> catalog.approvedChapters.any { it.id == id } }
+                                                        val firstChap = latestChap
+                                                            ?: catalog.approvedChapters.firstOrNull { ch ->
+                                                                catalog.approvedMaterials.any { it.chapterId == ch.id }
+                                                            }?.id
+                                                            ?: catalog.approvedChapters.firstOrNull()?.id
+                                                        jumpChapterId = firstChap
                                                         studyReaderTab = ChapterReaderTab.NOTES
                                                         studyOpenBookmarks = false
                                                         studyOpenUploads = false
                                                         navigateToTab(ROUTE_STUDY)
                                                     },
                                                     onNavigateToMockTests = {
+                                                        jumpAttemptId = null
                                                         mockTestShowAttempts = false
                                                         navigateToTab(ROUTE_MOCK_TEST)
                                                     },
                                                     onNavigateToHistory = { navigateToTab(ROUTE_HISTORY) },
-                                                    onOpenPyqPapers = { showPyqPapers = true },
+                                                    onNavigateToProfile = { navigateToTab(ROUTE_PROFILE) },
                                                     onOpenNoticeBoard = { showNoticeBoard = true },
-                                                    onOpenAchievements = { showAchievements = true },
-                                                    onOpenVerifyCertificate = { verifyCertificateId = "" }
+                                                    onOpenAchievements = { showAchievements = true }
                                                 )
                                             }
                                             composable(ROUTE_STUDY) {
@@ -462,7 +370,8 @@ class MainActivity : ComponentActivity() {
                                                     initialReaderTab = studyReaderTab,
                                                     initialLibraryFilterBookmarks = studyOpenBookmarks,
                                                     initialLibraryFilterUploads = studyOpenUploads,
-                                                    onOpenPyqPapers = { showPyqPapers = true }
+                                                    onOpenPyqPapers = { showPyqPapers = true },
+                                                    onBackToHome = { navigateToTab(ROUTE_HOME) }
                                                 )
                                             }
                                             composable(ROUTE_MOCK_TEST) {
@@ -470,21 +379,37 @@ class MainActivity : ComponentActivity() {
                                                     catalog = catalog,
                                                     student = studentState,
                                                     viewModel = viewModel,
+                                                    allVerifiedAttempts = allVerifiedAttempts,
                                                     initialShowAttempts = mockTestShowAttempts,
-                                                    onOpenCertificates = { showAchievements = true }
+                                                    initialAttemptId = jumpAttemptId,
+                                                    onOpenPyqPapers = { showPyqPapers = true },
+                                                    onOpenCertificates = { showAchievements = true },
+                                                    onBackToHome = { navigateToTab(ROUTE_HOME) }
                                                 )
                                             }
                                             composable(ROUTE_HISTORY) {
                                                 HistoryScreen(
                                                     catalog = catalog,
                                                     student = studentState,
+                                                    viewModel = viewModel,
+                                                    preferences = preferences,
+                                                    currentLanguage = preferences.language,
+                                                    allVerifiedAttempts = allVerifiedAttempts,
                                                     onResumeChapter = { chapterId ->
                                                         jumpChapterId = chapterId
                                                         studyReaderTab = ChapterReaderTab.ALL
                                                         studyOpenBookmarks = false
                                                         studyOpenUploads = false
                                                         navigateToTab(ROUTE_STUDY)
-                                                    }
+                                                    },
+                                                    onOpenTestResult = { attemptId ->
+                                                        jumpAttemptId = attemptId
+                                                        mockTestShowAttempts = false
+                                                        navigateToTab(ROUTE_MOCK_TEST)
+                                                    },
+                                                    onOpenAchievements = { showAchievements = true },
+                                                    onVerifyCertificate = { certId -> verifyCertificateId = certId },
+                                                    onBackToHome = { navigateToTab(ROUTE_HOME) }
                                                 )
                                             }
                                             composable(ROUTE_PROFILE) {
@@ -496,6 +421,8 @@ class MainActivity : ComponentActivity() {
                                                     currentLanguage = preferences.language,
                                                     isDarkMode = preferences.isDarkMode,
                                                     viewModel = viewModel,
+                                                    preferences = preferences,
+                                                    creatorProfile = creatorProfile,
                                                     onNavigateToBookmarks = {
                                                         jumpChapterId = null
                                                         studyOpenUploads = false
@@ -503,6 +430,7 @@ class MainActivity : ComponentActivity() {
                                                         navigateToTab(ROUTE_STUDY)
                                                     },
                                                     onNavigateToResults = {
+                                                        jumpAttemptId = null
                                                         mockTestShowAttempts = true
                                                         navigateToTab(ROUTE_MOCK_TEST)
                                                     },
@@ -512,7 +440,8 @@ class MainActivity : ComponentActivity() {
                                                     onOpenAchievements = { showAchievements = true },
                                                     onOpenNoticeBoard = { showNoticeBoard = true },
                                                     onOpenPyqPapers = { showPyqPapers = true },
-                                                    onOpenVerifyCertificate = { verifyCertificateId = "" }
+                                                    onOpenVerifyCertificate = { verifyCertificateId = "" },
+                                                    onBackToHome = { navigateToTab(ROUTE_HOME) }
                                                 )
                                             }
                                         }

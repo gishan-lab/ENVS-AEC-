@@ -1229,6 +1229,14 @@ class ScholarViewModel(
         }
     }
 
+    fun adminSetAllowPdfDownloads(allowed: Boolean) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            repository.setAllowPdfDownloads(allowed, admin)
+            _statusMessage.value = if (allowed) "PDF downloads enabled for students." else "PDF downloads disabled by Admin."
+        }
+    }
+
     fun adminPickLogoPreview(context: Context, uri: Uri) {
         viewModelScope.launch {
             _isBusy.value = true

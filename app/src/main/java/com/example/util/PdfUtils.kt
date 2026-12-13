@@ -174,6 +174,32 @@ object PdfUtils {
         }
     }
 
+    suspend fun exportPdfToUri(
+        context: Context,
+        sourcePath: String,
+        destinationUri: Uri
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val inputStream = if (sourcePath.startsWith("asset://")) {
+                context.assets.open(sourcePath.removePrefix("asset://"))
+            } else {
+                val file = File(sourcePath)
+                if (!file.exists()) {
+                    return@withContext Result.failure(IllegalStateException("Source PDF file not found."))
+                }
+                file.inputStream()
+            }
+            inputStream.use { input ->
+                context.contentResolver.openOutputStream(destinationUri)?.use { output ->
+                    input.copyTo(output)
+                } ?: return@withContext Result.failure(IllegalStateException("Unable to open destination file."))
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun extractAsciiTextFromPdf(file: File): String {
         return try {
             val bytes = file.readBytes().take(180_000).toByteArray()

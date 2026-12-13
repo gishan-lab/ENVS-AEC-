@@ -356,6 +356,58 @@ class StudentAuthTest {
         }
     }
 
+    @Test
+    fun `numeric input guard blocks single-touch double digits while allowing deliberate repeated digits and paste`() {
+        val guard = com.example.util.NumericInputGuard(maxLength = 15)
+        var state = androidx.compose.ui.text.input.TextFieldValue("")
+
+        // Atomic double-commit ("9" arrives as "99" in one IME callback) -> collapses to "9"
+        state = guard.sanitize(
+            state,
+            androidx.compose.ui.text.input.TextFieldValue("99", androidx.compose.ui.text.TextRange(2)),
+            nowMs = 1000L
+        )
+        assertEquals("9", state.text)
+
+        // Rapid echo ("98" then "988" 25ms later) -> ignores duplicate echo
+        state = guard.sanitize(
+            state,
+            androidx.compose.ui.text.input.TextFieldValue("98", androidx.compose.ui.text.TextRange(2)),
+            nowMs = 1200L
+        )
+        assertEquals("98", state.text)
+        state = guard.sanitize(
+            state,
+            androidx.compose.ui.text.input.TextFieldValue("988", androidx.compose.ui.text.TextRange(3)),
+            nowMs = 1225L
+        )
+        assertEquals("98", state.text)
+
+        // Deliberate second tap after 180ms (e.g. typing 988...) -> allowed!
+        state = guard.sanitize(
+            state,
+            androidx.compose.ui.text.input.TextFieldValue("988", androidx.compose.ui.text.TextRange(3)),
+            nowMs = 1405L
+        )
+        assertEquals("988", state.text)
+
+        // Backspace deletion -> allowed and resets dedupe window
+        state = guard.sanitize(
+            state,
+            androidx.compose.ui.text.input.TextFieldValue("98", androidx.compose.ui.text.TextRange(2)),
+            nowMs = 1420L
+        )
+        assertEquals("98", state.text)
+
+        // Pasting full 10-digit number -> allowed cleanly
+        state = guard.sanitize(
+            androidx.compose.ui.text.input.TextFieldValue(""),
+            androidx.compose.ui.text.input.TextFieldValue("+91 98765 43210", androidx.compose.ui.text.TextRange(15)),
+            nowMs = 1600L
+        )
+        assertEquals("919876543210", state.text)
+    }
+
     // --- Self-contained JVM Fakes ---
 
     private class AuthFakePreferences : AppPreferencesStore {

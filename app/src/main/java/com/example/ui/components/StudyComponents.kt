@@ -1,6 +1,9 @@
 package com.example.ui.components
 
 import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,23 +75,50 @@ fun FirebaseAiNoticeBanner(
 fun PdfPagePreviewDialog(
     pdfPath: String,
     fileName: String,
+    allowDownload: Boolean = false,
+    initialPage: Int = 0,
+    onPageChanged: ((Int) -> Unit)? = null,
+    onDownloadStatus: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var currentPage by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var currentPage by remember(pdfPath) { mutableIntStateOf(initialPage.coerceAtLeast(0)) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destUri: Uri? ->
+        if (destUri != null) {
+            scope.launch {
+                val res = PdfUtils.exportPdfToUri(context, pdfPath, destUri)
+                val msg = if (res.isSuccess) "PDF saved: $fileName" else (res.exceptionOrNull()?.message ?: "Download failed.")
+                exportStatus = msg
+                onDownloadStatus?.invoke(msg)
+            }
+        }
+    }
 
     LaunchedEffect(pdfPath, currentPage) {
         loading = true
         bitmap = PdfUtils.renderPdfPage(pdfPath, currentPage, context)
         loading = false
+        onPageChanged?.invoke(currentPage)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(
+                    text = if (allowDownload) "Downloads enabled by Admin" else "View-only mode (downloads controlled by Admin)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         },
         text = {
             Column(
@@ -131,10 +162,29 @@ fun PdfPagePreviewDialog(
                         Text("Next")
                     }
                 }
+                if (exportStatus != null) {
+                    Text(
+                        text = exportStatus.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (allowDownload) {
+                    FilledTonalButton(
+                        onClick = { savePdfLauncher.launch(fileName.ifBlank { "study_material.pdf" }) },
+                        modifier = Modifier.testTag("download_pdf_button")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Download")
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
         }
     )
 }

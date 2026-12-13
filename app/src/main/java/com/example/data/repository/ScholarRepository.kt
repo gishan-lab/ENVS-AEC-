@@ -153,6 +153,12 @@ class ScholarRepository(
         logAction(admin.id, admin.fullName, "SETTINGS", "Updated default language to ${defaultLanguage.englishLabel}; student uploads=${allowStudentUploads}", false)
     }
 
+    suspend fun setAllowPdfDownloads(allowed: Boolean, admin: UserEntity) {
+        if (admin.role != UserRole.SUPER_ADMIN.name) return
+        prefs.setAllowPdfDownloads(allowed)
+        logAction(admin.id, admin.fullName, "SETTINGS", "Updated PDF download policy: allowPdfDownloads=$allowed", false)
+    }
+
     private suspend fun generateUniqueStudentId(): String {
         repeat(15) {
             val candidate = SecurityUtils.generateStudentIdCandidate()

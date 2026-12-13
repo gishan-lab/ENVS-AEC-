@@ -23,7 +23,8 @@ data class AppPreferences(
     val notifyStudyUpdates: Boolean = true,
     val notifyTestReminders: Boolean = true,
     val notifyUploadApprovals: Boolean = true,
-    val privateUploadsByDefault: Boolean = true
+    val privateUploadsByDefault: Boolean = true,
+    val allowPdfDownloads: Boolean = false
 )
 
 interface AppPreferencesStore {
@@ -35,6 +36,7 @@ interface AppPreferencesStore {
     suspend fun updatePlatformSettings(allowStudentUploads: Boolean, defaultLanguage: AppLanguage)
     suspend fun updateNotificationPreferences(studyUpdates: Boolean, testReminders: Boolean, uploadApprovals: Boolean)
     suspend fun setPrivateUploadsByDefault(privateDefault: Boolean)
+    suspend fun setAllowPdfDownloads(allowed: Boolean) {}
 }
 
 class PreferencesManager(private val context: Context) : AppPreferencesStore {
@@ -48,7 +50,8 @@ class PreferencesManager(private val context: Context) : AppPreferencesStore {
         val NOTIFY_STUDY_UPDATES = booleanPreferencesKey("notify_study_updates")
         val NOTIFY_TEST_REMINDERS = booleanPreferencesKey("notify_test_reminders")
         val NOTIFY_UPLOAD_APPROVALS = booleanPreferencesKey("notify_upload_approvals")
-        val PRIVATE_UPLOADS_BY_DEFAULT = booleanPreferencesKey("private_uploads_by_default")
+        val UPLOAD_DEFAULT_PRIVATE = booleanPreferencesKey("private_uploads_by_default")
+        val ALLOW_PDF_DOWNLOADS = booleanPreferencesKey("allow_pdf_downloads")
     }
 
     override val preferencesFlow: Flow<AppPreferences> = context.dataStore.data.map { prefs ->
@@ -62,7 +65,8 @@ class PreferencesManager(private val context: Context) : AppPreferencesStore {
             notifyStudyUpdates = prefs[Keys.NOTIFY_STUDY_UPDATES] ?: true,
             notifyTestReminders = prefs[Keys.NOTIFY_TEST_REMINDERS] ?: true,
             notifyUploadApprovals = prefs[Keys.NOTIFY_UPLOAD_APPROVALS] ?: true,
-            privateUploadsByDefault = prefs[Keys.PRIVATE_UPLOADS_BY_DEFAULT] ?: true
+            privateUploadsByDefault = prefs[Keys.UPLOAD_DEFAULT_PRIVATE] ?: true,
+            allowPdfDownloads = prefs[Keys.ALLOW_PDF_DOWNLOADS] ?: false
         )
     }
 
@@ -119,7 +123,13 @@ class PreferencesManager(private val context: Context) : AppPreferencesStore {
 
     override suspend fun setPrivateUploadsByDefault(privateDefault: Boolean) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.PRIVATE_UPLOADS_BY_DEFAULT] = privateDefault
+            prefs[Keys.UPLOAD_DEFAULT_PRIVATE] = privateDefault
+        }
+    }
+
+    override suspend fun setAllowPdfDownloads(allowed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ALLOW_PDF_DOWNLOADS] = allowed
         }
     }
 }

@@ -345,6 +345,18 @@ private fun AdminOverviewTab(
                             onCheckedChange = { viewModel.adminUpdateSettings(it, preferences.defaultLanguage) }
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Allow Study PDF Downloads", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = preferences.allowPdfDownloads,
+                            onCheckedChange = { viewModel.adminSetAllowPdfDownloads(it) },
+                            modifier = Modifier.testTag("admin_allow_pdf_downloads_switch")
+                        )
+                    }
                     Text("Default Platform Language", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppLanguage.entries.forEach { lang ->
