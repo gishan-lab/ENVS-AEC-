@@ -12,7 +12,9 @@ import com.example.data.local.*
 import com.example.data.model.*
 import com.example.data.repository.OtpDispatch
 import com.example.data.repository.ScholarRepository
+import com.example.data.repository.StudentProfileUpdateOutcome
 import com.example.domain.CertificateVerificationResult
+import com.example.util.BrandConstants
 import com.example.util.ImageBrandingUtils
 import com.example.util.PdfExportUtils
 import com.example.util.PdfUtils
@@ -35,7 +37,10 @@ data class AcademicCatalogState(
     val approvedQuestions: List<QuestionEntity> = emptyList(),
     val publishedMockTests: List<MockTestEntity> = emptyList(),
     val previousYearPapers: List<PreviousYearPaperEntity> = emptyList(),
-    val collegeNotices: List<CollegeNoticeEntity> = emptyList()
+    val collegeNotices: List<CollegeNoticeEntity> = emptyList(),
+    val states: List<StateEntity> = emptyList(),
+    val colleges: List<CollegeEntity> = emptyList(),
+    val academicSessions: List<AcademicSessionEntity> = emptyList()
 )
 
 data class StudentPrivateState(
@@ -49,7 +54,9 @@ data class StudentPrivateState(
     val publicUploads: List<StudentUploadEntity> = emptyList(),
     val notifications: List<NotificationEntity> = emptyList(),
     val achievements: List<StudentAchievementEntity> = emptyList(),
-    val certificates: List<StudentCertificateEntity> = emptyList()
+    val certificates: List<StudentCertificateEntity> = emptyList(),
+    val profileChangeRequests: List<ProfileChangeRequestEntity> = emptyList(),
+    val profileChangeLogs: List<ProfileChangeLogEntity> = emptyList()
 )
 
 data class LeaderboardEntry(
@@ -72,7 +79,12 @@ data class AdminDashboardState(
     val allAttempts: List<MockTestAttemptEntity> = emptyList(),
     val allExamSessions: List<ExamSessionEntity> = emptyList(),
     val allCertificates: List<StudentCertificateEntity> = emptyList(),
-    val systemLogs: List<SystemLogEntity> = emptyList()
+    val systemLogs: List<SystemLogEntity> = emptyList(),
+    val profileChangeRequests: List<ProfileChangeRequestEntity> = emptyList(),
+    val profileChangeLogs: List<ProfileChangeLogEntity> = emptyList(),
+    val unassignedPdfs: List<UnassignedPdfEntity> = emptyList(),
+    val registrationNotifications: List<RegistrationNotificationEntity> = emptyList(),
+    val institutionSuggestions: List<InstitutionSuggestionEntity> = emptyList()
 )
 
 class ScholarViewModel(
@@ -137,7 +149,7 @@ class ScholarViewModel(
         )
     }
 
-    val catalogState: StateFlow<AcademicCatalogState> = combine(
+    private val catalogPart3 = combine(
         catalogPart2,
         repository.observePreviousYearPapers(),
         repository.observeCollegeNotices()
@@ -145,6 +157,19 @@ class ScholarViewModel(
         base.copy(
             previousYearPapers = pyqs,
             collegeNotices = notices
+        )
+    }
+
+    val catalogState: StateFlow<AcademicCatalogState> = combine(
+        catalogPart3,
+        repository.observeStates(),
+        repository.observeColleges(),
+        repository.observeAcademicSessions()
+    ) { base, states, colleges, sessions ->
+        base.copy(
+            states = states,
+            colleges = colleges,
+            academicSessions = sessions
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AcademicCatalogState())
 
@@ -180,7 +205,7 @@ class ScholarViewModel(
                         publicUploads = publicUploads
                     )
                 }
-                combine(
+                val p3 = combine(
                     p2,
                     repository.observeNotifications(user.id),
                     repository.observeAchievements(user.id),
@@ -190,6 +215,16 @@ class ScholarViewModel(
                         notifications = notifications,
                         achievements = achievements,
                         certificates = certificates
+                    )
+                }
+                combine(
+                    p3,
+                    repository.observeProfileChangeRequestsForUser(user.id),
+                    repository.observeProfileChangeLogsForUser(user.id)
+                ) { base, requests, changeLogs ->
+                    base.copy(
+                        profileChangeRequests = requests,
+                        profileChangeLogs = changeLogs
                     )
                 }
             }
@@ -261,14 +296,30 @@ class ScholarViewModel(
                         systemLogs = logs
                     )
                 }
-                combine(
+                val a3 = combine(
                     a2,
                     repository.observeAllExamSessions(),
-                    repository.observeAllCertificates()
-                ) { base, sessions, certs ->
+                    repository.observeAllCertificates(),
+                    repository.observeAllProfileChangeRequests()
+                ) { base, sessions, certs, profileReqs ->
                     base.copy(
                         allExamSessions = sessions,
-                        allCertificates = certs
+                        allCertificates = certs,
+                        profileChangeRequests = profileReqs
+                    )
+                }
+                combine(
+                    a3,
+                    repository.observeAllProfileChangeLogs(),
+                    repository.observeUnassignedPdfs(),
+                    repository.observeRegistrationNotifications(),
+                    repository.observeInstitutionSuggestions()
+                ) { base, changeLogs, unassignedPdfs, registrationNotifications, institutionSuggestions ->
+                    base.copy(
+                        profileChangeLogs = changeLogs,
+                        unassignedPdfs = unassignedPdfs,
+                        registrationNotifications = registrationNotifications,
+                        institutionSuggestions = institutionSuggestions
                     )
                 }
             }
@@ -293,6 +344,14 @@ class ScholarViewModel(
 
     private val _previewBannerImage = MutableStateFlow<ValidatedBrandImage?>(null)
     val previewBannerImage: StateFlow<ValidatedBrandImage?> = _previewBannerImage.asStateFlow()
+
+    // One-time Bengali welcome popup shown only right after a new student completes registration
+    private val _pendingWelcomeStudentName = MutableStateFlow<String?>(null)
+    val pendingWelcomeStudentName: StateFlow<String?> = _pendingWelcomeStudentName.asStateFlow()
+
+    fun dismissWelcomeModal() {
+        _pendingWelcomeStudentName.value = null
+    }
 
     fun clearStatusMessage() {
         _statusMessage.value = null
@@ -344,8 +403,30 @@ class ScholarViewModel(
                 challengeId, otp, fullName, mobileNumber, rawDob,
                 courseId, universityId, semesterId, language
             )
+            res.onSuccess { createdUser ->
+                _pendingWelcomeStudentName.value = createdUser.fullName
+            }
             _isBusy.value = false
             onResult(res)
+        }
+    }
+
+    fun adminRetryRegistrationNotification(logId: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.retryRegistrationNotification(admin, logId)
+            _isBusy.value = false
+            _statusMessage.value = res.fold(
+                onSuccess = { updated ->
+                    if (updated.emailStatus == com.example.network.RegistrationEmailConstants.STATUS_SENT) {
+                        "Admin notification email sent for ${updated.studentName}."
+                    } else {
+                        "Email retry failed: ${updated.statusMessage}"
+                    }
+                },
+                onFailure = { err -> err.message ?: "Retry failed." }
+            )
         }
     }
 
@@ -517,10 +598,139 @@ class ScholarViewModel(
             val imgRes = ImageBrandingUtils.importAndValidateImage(context, uri, "avatar_${user.id.take(6)}")
             _isBusy.value = false
             if (imgRes.isSuccess) {
-                val saveRes = repository.updateUserAvatar(user, imgRes.getOrNull()?.localPath)
+                val saveRes = repository.updateUserAvatar(user, imgRes.getOrNull()?.localPath, actorUserId = user.id)
                 _statusMessage.value = if (saveRes.isSuccess) "Profile photo updated." else saveRes.exceptionOrNull()?.message
             } else {
                 _statusMessage.value = imgRes.exceptionOrNull()?.message ?: "Could not load selected image."
+            }
+        }
+    }
+
+    fun cropAndSaveStudentAvatar(
+        context: Context,
+        uri: Uri,
+        zoom: Float,
+        offsetXFraction: Float,
+        offsetYFraction: Float,
+        onDone: (Boolean) -> Unit
+    ) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val cropped = ImageBrandingUtils.cropAndSaveAvatar(
+                context = context,
+                uri = uri,
+                zoom = zoom,
+                offsetXFraction = offsetXFraction,
+                offsetYFraction = offsetYFraction,
+                userId = user.id
+            )
+            if (cropped.isSuccess) {
+                val saveRes = repository.updateUserAvatar(user, cropped.getOrNull()?.localPath, actorUserId = user.id)
+                _isBusy.value = false
+                if (saveRes.isSuccess) {
+                    _statusMessage.value = "Cropped profile photo saved securely."
+                    onDone(true)
+                } else {
+                    _statusMessage.value = saveRes.exceptionOrNull()?.message ?: "Could not save profile photo."
+                    onDone(false)
+                }
+            } else {
+                _isBusy.value = false
+                _statusMessage.value = cropped.exceptionOrNull()?.message ?: "Could not crop selected photo."
+                onDone(false)
+            }
+        }
+    }
+
+    fun removeStudentAvatar() {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.updateUserAvatar(user, null, actorUserId = user.id)
+            _isBusy.value = false
+            _statusMessage.value = if (res.isSuccess) {
+                "Profile photo removed."
+            } else {
+                res.exceptionOrNull()?.message ?: "Could not remove profile photo."
+            }
+        }
+    }
+
+    fun requestMobileChangeOtp(
+        targetUserId: String,
+        newPhone: String,
+        language: AppLanguage,
+        onResult: (Result<OtpDispatch>) -> Unit
+    ) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.requestMobileChangeOtp(user, targetUserId, newPhone, language)
+            _isBusy.value = false
+            onResult(res)
+        }
+    }
+
+    fun applyStudentProfileChanges(
+        targetUserId: String,
+        newFullName: String,
+        newDob: String,
+        newPhone: String,
+        newSubjectName: String,
+        newStudentId: String,
+        newSubjectCode: String,
+        newCourseId: String,
+        newUniversityId: String,
+        newSemesterId: String,
+        reasonForProtectedChanges: String = "",
+        mobileOtpChallengeId: String? = null,
+        mobileOtpCode: String? = null,
+        language: AppLanguage,
+        onResult: (Result<StudentProfileUpdateOutcome>) -> Unit
+    ) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.applySelfStudentProfileChanges(
+                actorUser = user,
+                targetUserId = targetUserId,
+                newFullName = newFullName,
+                newDob = newDob,
+                newPhone = newPhone,
+                newSubjectName = newSubjectName,
+                newStudentId = newStudentId,
+                newSubjectCode = newSubjectCode,
+                newCourseId = newCourseId,
+                newUniversityId = newUniversityId,
+                newSemesterId = newSemesterId,
+                reasonForProtectedChanges = reasonForProtectedChanges,
+                mobileOtpChallengeId = mobileOtpChallengeId,
+                mobileOtpCode = mobileOtpCode,
+                language = language
+            )
+            _isBusy.value = false
+            res.onSuccess { outcome ->
+                _statusMessage.value = if (outcome.appliedFields.isNotEmpty()) {
+                    "Profile updated (${outcome.appliedFields.joinToString(", ")})."
+                } else {
+                    "Profile preferences saved."
+                }
+            }.onFailure { err ->
+                _statusMessage.value = err.message ?: "Could not update profile."
+            }
+            onResult(res)
+        }
+    }
+
+    fun adminReviewProfileChangeRequest(requestId: String, approve: Boolean, note: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.adminReviewProfileChangeRequest(admin, requestId, approve, note)
+            _statusMessage.value = if (res.isSuccess) {
+                if (approve) "Student profile update approved and applied." else "Profile change request declined."
+            } else {
+                res.exceptionOrNull()?.message
             }
         }
     }
@@ -757,7 +967,7 @@ class ScholarViewModel(
         val courseName = cat.courses.find { it.id == (test.courseId.ifBlank { user.courseId }) }?.let { "${it.code} (${it.name})" }
             ?: "Undergraduate Course"
         val universityName = cat.universities.find { it.id == user.universityId }?.name
-            ?: "Bankim Sardar College (University of Calcutta)"
+            ?: BrandConstants.ALL_COLLEGE_TITLE
         val semesterTitle = cat.semesters.find { it.id == (test.semesterId.ifBlank { user.semesterId }) }?.title
             ?: "Semester 1"
 
@@ -1029,6 +1239,93 @@ class ScholarViewModel(
         }
     }
 
+    fun adminAttachOriginalPdfDirect(
+        chapter: ChapterEntity,
+        displayTitle: String,
+        summary: String,
+        publishImmediately: Boolean = true
+    ) {
+        val admin = currentUser.value ?: return
+        val pdf = _latestPdfValidation.value ?: run {
+            _statusMessage.value = "Please pick a valid PDF first."
+            return
+        }
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.adminAttachOriginalPdfToChapter(
+                admin = admin,
+                chapter = chapter,
+                displayTitle = displayTitle,
+                summary = summary,
+                localPath = pdf.localPath,
+                originalFileName = pdf.displayName,
+                publishImmediately = publishImmediately
+            )
+            _isBusy.value = false
+            if (res.isSuccess) {
+                _latestPdfValidation.value = null
+                _statusMessage.value = "Original PDF '${pdf.displayName}' attached verbatim to Chapter ${chapter.number}."
+            } else {
+                _statusMessage.value = res.exceptionOrNull()?.message
+            }
+        }
+    }
+
+    fun adminSendLatestPdfToUnassigned(displayTitle: String, note: String) {
+        val admin = currentUser.value ?: return
+        val pdf = _latestPdfValidation.value ?: run {
+            _statusMessage.value = "Please pick a valid PDF first."
+            return
+        }
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.queueUnassignedPdf(
+                actor = admin,
+                fileName = pdf.displayName,
+                displayTitle = displayTitle,
+                localPath = pdf.localPath,
+                pageCount = pdf.pageCount,
+                note = note
+            )
+            _isBusy.value = false
+            if (res.isSuccess) {
+                _latestPdfValidation.value = null
+                _statusMessage.value = "Placed '${pdf.displayName}' in Unassigned PDF section for review."
+            } else {
+                _statusMessage.value = res.exceptionOrNull()?.message
+            }
+        }
+    }
+
+    fun adminAssignUnassignedPdf(
+        unassignedId: String,
+        courseId: String,
+        semesterId: String,
+        subject: SubjectEntity,
+        chapter: ChapterEntity,
+        publishNow: Boolean = true
+    ) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.adminAssignUnassignedPdf(admin, unassignedId, courseId, semesterId, subject, chapter, publishNow)
+            _isBusy.value = false
+            _statusMessage.value = if (res.isSuccess) {
+                "Assigned original PDF to ${subject.name} • Chapter ${chapter.number}."
+            } else {
+                res.exceptionOrNull()?.message
+            }
+        }
+    }
+
+    fun adminDismissUnassignedPdf(unassignedId: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.adminDismissUnassignedPdf(admin, unassignedId)
+            _statusMessage.value = if (res.isSuccess) "Removed from Unassigned PDF queue." else res.exceptionOrNull()?.message
+        }
+    }
+
     fun adminToggleUserActive(user: UserEntity) {
         val admin = currentUser.value ?: return
         if (user.id == admin.id) {
@@ -1281,7 +1578,7 @@ class ScholarViewModel(
         val admin = currentUser.value ?: return
         viewModelScope.launch {
             val res = repository.resetToDefaultCrest(admin)
-            _statusMessage.value = if (res.isSuccess) "Default Bankim Sardar College crest restored." else res.exceptionOrNull()?.message
+            _statusMessage.value = if (res.isSuccess) "Official ENVS / AEC® logo restored." else res.exceptionOrNull()?.message
         }
     }
 
@@ -1498,6 +1795,225 @@ class ScholarViewModel(
                 res.exceptionOrNull()?.message
             }
             onDone(res.isSuccess)
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // All-College & University Open Education Platform Actions
+    // -------------------------------------------------------------------------
+
+    fun registerOpenStudent(
+        fullName: String,
+        email: String?,
+        phone: String?,
+        password: String,
+        stateId: String,
+        universityId: String,
+        collegeId: String,
+        courseId: String,
+        academicSessionId: String,
+        semesterId: String,
+        selectedSubjectIds: List<String>,
+        subjectSummaryName: String,
+        language: AppLanguage,
+        customUniversityName: String = "",
+        customCollegeName: String = "",
+        customCity: String = "",
+        stateName: String = "",
+        parentUniversityName: String = "",
+        onResult: (Result<UserEntity>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.registerOpenStudent(
+                fullName = fullName,
+                email = email,
+                phone = phone,
+                password = password,
+                stateId = stateId,
+                universityId = universityId,
+                collegeId = collegeId,
+                courseId = courseId,
+                academicSessionId = academicSessionId,
+                semesterId = semesterId,
+                selectedSubjectIds = selectedSubjectIds,
+                subjectSummaryName = subjectSummaryName,
+                language = language,
+                customUniversityName = customUniversityName,
+                customCollegeName = customCollegeName,
+                customCity = customCity,
+                stateName = stateName,
+                parentUniversityName = parentUniversityName
+            )
+            _isBusy.value = false
+            res.onSuccess {
+                _statusMessage.value = if (it.institutionStatus == "PENDING_VERIFICATION") {
+                    "Account created! Your college/university suggestion is saved as Pending Verification."
+                } else {
+                    "Welcome to ENVS / AEC®!"
+                }
+            }
+            onResult(res)
+        }
+    }
+
+    fun submitInstitutionSuggestion(
+        type: String,
+        stateId: String,
+        stateName: String,
+        parentUniversityId: String,
+        parentUniversityName: String,
+        institutionName: String,
+        shortCode: String,
+        city: String,
+        courseIdsCsv: String,
+        onResult: (Result<InstitutionSuggestionEntity>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val res = repository.submitInstitutionSuggestion(
+                user = currentUser.value,
+                type = type,
+                stateId = stateId,
+                stateName = stateName,
+                parentUniversityId = parentUniversityId,
+                parentUniversityName = parentUniversityName,
+                institutionName = institutionName,
+                shortCode = shortCode,
+                city = city,
+                courseIdsCsv = courseIdsCsv
+            )
+            _statusMessage.value = if (res.isSuccess) {
+                "Submitted for Admin review (Pending Verification)."
+            } else {
+                res.exceptionOrNull()?.message
+            }
+            onResult(res)
+        }
+    }
+
+    fun reviewInstitutionSuggestion(
+        suggestionId: String,
+        approve: Boolean,
+        correctedName: String,
+        adminNote: String
+    ) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.reviewInstitutionSuggestion(admin, suggestionId, approve, correctedName, adminNote)
+            _statusMessage.value = when {
+                res.isFailure -> res.exceptionOrNull()?.message
+                approve -> "Institution verified and added to official catalog."
+                else -> "Institution suggestion declined."
+            }
+        }
+    }
+
+    fun updateStudentAcademicDetails(
+        stateId: String,
+        universityId: String,
+        collegeId: String,
+        courseId: String,
+        academicSessionId: String,
+        semesterId: String,
+        selectedSubjectIds: List<String>,
+        subjectSummaryName: String,
+        preferredLanguage: AppLanguage,
+        onResult: (Result<UserEntity>) -> Unit = {}
+    ) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.updateStudentAcademicDetails(
+                user = user,
+                stateId = stateId,
+                universityId = universityId,
+                collegeId = collegeId,
+                courseId = courseId,
+                academicSessionId = academicSessionId,
+                semesterId = semesterId,
+                selectedSubjectIds = selectedSubjectIds,
+                subjectSummaryName = subjectSummaryName,
+                preferredLanguage = preferredLanguage
+            )
+            _statusMessage.value = if (res.isSuccess) "Academic details updated." else res.exceptionOrNull()?.message
+            onResult(res)
+        }
+    }
+
+    fun addState(code: String, name: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.addState(admin, code, name)
+            _statusMessage.value = if (res.isSuccess) "State added." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun deleteState(stateId: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteState(admin, stateId)
+            _statusMessage.value = if (res.isSuccess) "State removed." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun addUniversityWithState(
+        stateId: String,
+        courseId: String,
+        name: String,
+        shortCode: String,
+        city: String,
+        supportedCourseIdsCsv: String
+    ) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.addUniversityWithState(admin, stateId, courseId, name, shortCode, city, supportedCourseIdsCsv)
+            _statusMessage.value = if (res.isSuccess) "University added." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun addCollege(
+        stateId: String,
+        universityId: String,
+        name: String,
+        shortCode: String,
+        city: String,
+        supportedCourseIdsCsv: String
+    ) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.addCollege(admin, stateId, universityId, name, shortCode, city, supportedCourseIdsCsv)
+            _statusMessage.value = if (res.isSuccess) "College added." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun deleteCollege(collegeId: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteCollege(admin, collegeId)
+            _statusMessage.value = if (res.isSuccess) "College removed." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun addAcademicSession(label: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.addAcademicSession(admin, label)
+            _statusMessage.value = if (res.isSuccess) "Academic session added." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun deleteAcademicSession(sessionId: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteAcademicSession(admin, sessionId)
+            _statusMessage.value = if (res.isSuccess) "Academic session removed." else res.exceptionOrNull()?.message
+        }
+    }
+
+    fun addCourseWithLevel(code: String, name: String, description: String, level: String) {
+        val admin = currentUser.value ?: return
+        viewModelScope.launch {
+            val res = repository.addCourseWithLevel(admin, code, name, description, level)
+            _statusMessage.value = if (res.isSuccess) "Course $code ($level) added." else res.exceptionOrNull()?.message
         }
     }
 

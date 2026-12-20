@@ -321,12 +321,12 @@ object PdfExportUtils {
         val headerRect = RectF(58f, 52f, width - 58f, 128f)
         canvas.drawRoundRect(headerRect, 14f, 14f, navyFill)
 
-        // Draw College Crest Logo inside left of header preserving exact proportions
+        // Draw official ENVS / AEC® logo inside left of header preserving exact proportions
         val crestBitmap = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.img_bsc_crest_logo)
+            BitmapFactory.decodeResource(context.resources, R.drawable.img_envs_aec_logo_full)
         }.getOrNull()
         if (crestBitmap != null) {
-            drawBitmapFit(canvas, crestBitmap, RectF(74f, 60f, 136f, 120f))
+            drawBitmapFit(canvas, crestBitmap, RectF(72f, 58f, 134f, 120f))
         }
 
         val centerAlignPaint = Paint().apply {
@@ -336,7 +336,7 @@ object PdfExportUtils {
 
         centerAlignPaint.apply {
             color = goldRgb
-            textSize = 15f
+            textSize = 12.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText(BrandConstants.COLLEGE_NAME, width / 2f + 16f, 82f, centerAlignPaint)
@@ -382,7 +382,7 @@ object PdfExportUtils {
         val acadLine = if (acadParts.isNotEmpty()) {
             acadParts.joinToString("  •  ")
         } else {
-            "Bankim Sardar College • ENVS / AEC® Curriculum"
+            "${BrandConstants.PLATFORM_TITLE} • ${BrandConstants.ALL_COLLEGE_TITLE}"
         }
 
         centerAlignPaint.apply {

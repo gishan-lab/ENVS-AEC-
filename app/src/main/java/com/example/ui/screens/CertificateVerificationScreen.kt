@@ -24,6 +24,7 @@ import com.example.data.local.StudentCertificateEntity
 import com.example.domain.CertificateVerificationResult
 import com.example.domain.VerificationValidity
 import com.example.ui.ScholarViewModel
+import com.example.ui.components.CollegeCrestLogo
 import com.example.util.BrandConstants
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,13 +75,23 @@ fun CertificateVerificationScreen(
                 }
             },
             title = {
-                Column {
-                    Text("Verify Certificate", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        "${BrandConstants.PLATFORM_TITLE} Authenticity Registry",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFF7C331)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CollegeCrestLogo(
+                        logoPath = null,
+                        size = 32.dp,
+                        showGoldRing = true
                     )
+                    Column {
+                        Text("Verify Certificate", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${BrandConstants.PLATFORM_TITLE} Authenticity Registry",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFF7C331)
+                        )
+                    }
                 }
             }
         )

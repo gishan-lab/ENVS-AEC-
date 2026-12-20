@@ -65,6 +65,9 @@ interface ScholarDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCourses(courses: List<CourseEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCoursesIgnoreExisting(courses: List<CourseEntity>)
+
     @Query("DELETE FROM courses WHERE id = :courseId")
     suspend fun deleteCourse(courseId: String)
 
@@ -77,6 +80,9 @@ interface ScholarDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUniversities(universities: List<UniversityEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUniversitiesIgnoreExisting(universities: List<UniversityEntity>)
+
     @Query("DELETE FROM universities WHERE id = :universityId")
     suspend fun deleteUniversity(universityId: String)
 
@@ -88,6 +94,9 @@ interface ScholarDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSemesters(semesters: List<SemesterEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSemestersIgnoreExisting(semesters: List<SemesterEntity>)
 
     @Query("DELETE FROM semesters WHERE id = :semesterId")
     suspend fun deleteSemester(semesterId: String)
@@ -417,4 +426,159 @@ interface ScholarDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCertificateSettings(settings: CertificateSettingsEntity)
+
+    // Profile Change Requests & Audit Logs
+    @Query("SELECT * FROM profile_change_requests WHERE userId = :userId ORDER BY createdAt DESC")
+    fun observeProfileChangeRequestsForUser(userId: String): Flow<List<ProfileChangeRequestEntity>>
+
+    @Query("SELECT * FROM profile_change_requests ORDER BY createdAt DESC")
+    fun observeAllProfileChangeRequests(): Flow<List<ProfileChangeRequestEntity>>
+
+    @Query("SELECT * FROM profile_change_requests WHERE id = :requestId LIMIT 1")
+    suspend fun getProfileChangeRequestById(requestId: String): ProfileChangeRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProfileChangeRequest(request: ProfileChangeRequestEntity)
+
+    @Update
+    suspend fun updateProfileChangeRequest(request: ProfileChangeRequestEntity)
+
+    @Query("SELECT * FROM profile_change_logs WHERE userId = :userId ORDER BY createdAt DESC")
+    fun observeProfileChangeLogsForUser(userId: String): Flow<List<ProfileChangeLogEntity>>
+
+    @Query("SELECT * FROM profile_change_logs ORDER BY createdAt DESC LIMIT 200")
+    fun observeAllProfileChangeLogs(): Flow<List<ProfileChangeLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProfileChangeLog(log: ProfileChangeLogEntity)
+
+    @Query("DELETE FROM profile_change_requests WHERE userId = :userId")
+    suspend fun deleteProfileChangeRequestsForUser(userId: String)
+
+    @Query("DELETE FROM profile_change_logs WHERE userId = :userId")
+    suspend fun deleteProfileChangeLogsForUser(userId: String)
+
+    // Unassigned PDFs Queue
+    @Query("SELECT * FROM unassigned_pdfs ORDER BY createdAt DESC")
+    fun observeUnassignedPdfs(): Flow<List<UnassignedPdfEntity>>
+
+    @Query("SELECT * FROM unassigned_pdfs WHERE id = :pdfId LIMIT 1")
+    suspend fun getUnassignedPdfById(pdfId: String): UnassignedPdfEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUnassignedPdf(pdf: UnassignedPdfEntity)
+
+    @Update
+    suspend fun updateUnassignedPdf(pdf: UnassignedPdfEntity)
+
+    @Query("DELETE FROM unassigned_pdfs WHERE id = :pdfId")
+    suspend fun deleteUnassignedPdf(pdfId: String)
+
+    // Registration Admin Email Notifications
+    @Query("SELECT * FROM registration_notifications ORDER BY registeredAt DESC")
+    fun observeRegistrationNotifications(): Flow<List<RegistrationNotificationEntity>>
+
+    @Query("SELECT * FROM registration_notifications WHERE id = :notificationId LIMIT 1")
+    suspend fun getRegistrationNotificationById(notificationId: String): RegistrationNotificationEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRegistrationNotification(notification: RegistrationNotificationEntity)
+
+    @Update
+    suspend fun updateRegistrationNotification(notification: RegistrationNotificationEntity)
+
+    // States
+    @Query("SELECT * FROM states ORDER BY orderIndex ASC, name ASC")
+    fun observeStates(): Flow<List<StateEntity>>
+
+    @Query("SELECT COUNT(*) FROM states")
+    suspend fun getStateCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertState(state: StateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStates(states: List<StateEntity>)
+
+    @Query("DELETE FROM states WHERE id = :stateId")
+    suspend fun deleteState(stateId: String)
+
+    // Colleges
+    @Query("SELECT * FROM colleges ORDER BY name ASC")
+    fun observeColleges(): Flow<List<CollegeEntity>>
+
+    @Query("SELECT COUNT(*) FROM colleges")
+    suspend fun getCollegeCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCollege(college: CollegeEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertColleges(colleges: List<CollegeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCollegesIgnoreExisting(colleges: List<CollegeEntity>)
+
+    @Query("DELETE FROM colleges WHERE id = :collegeId")
+    suspend fun deleteCollege(collegeId: String)
+
+    // Academic Sessions
+    @Query("SELECT * FROM academic_sessions ORDER BY orderIndex DESC, label DESC")
+    fun observeAcademicSessions(): Flow<List<AcademicSessionEntity>>
+
+    @Query("SELECT COUNT(*) FROM academic_sessions")
+    suspend fun getAcademicSessionCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAcademicSession(session: AcademicSessionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAcademicSessions(sessions: List<AcademicSessionEntity>)
+
+    @Query("DELETE FROM academic_sessions WHERE id = :sessionId")
+    suspend fun deleteAcademicSession(sessionId: String)
+
+    // Institution Verification Suggestions
+    @Query("SELECT * FROM institution_suggestions ORDER BY createdAt DESC")
+    fun observeInstitutionSuggestions(): Flow<List<InstitutionSuggestionEntity>>
+
+    @Query("SELECT * FROM institution_suggestions WHERE id = :suggestionId LIMIT 1")
+    suspend fun getInstitutionSuggestionById(suggestionId: String): InstitutionSuggestionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInstitutionSuggestion(suggestion: InstitutionSuggestionEntity)
+
+    @Update
+    suspend fun updateInstitutionSuggestion(suggestion: InstitutionSuggestionEntity)
+
+    @Query("DELETE FROM institution_suggestions WHERE suggestedByUserId = :userId")
+    suspend fun deleteInstitutionSuggestionsForUser(userId: String)
+
+    // Idempotent Backfill Helpers
+    @Query("UPDATE universities SET stateId = 'state_dl', supportedCourseIdsCsv = 'course_ba,course_bsc,course_bcom,course_bca,course_bsw,course_ma,course_msc,course_mcom' WHERE id IN ('univ_du_ba', 'univ_du_bcom') AND (stateId = '' OR stateId = 'state_wb')")
+    suspend fun backfillDelhiUniversityState()
+
+    @Query("UPDATE universities SET supportedCourseIdsCsv = 'course_ba,course_bsc,course_bcom,course_bca,course_bsw,course_ma,course_msc,course_mcom' WHERE supportedCourseIdsCsv = ''")
+    suspend fun backfillUniversitySupportedCourses()
+
+    @Query("UPDATE universities SET name = 'University of Calcutta', shortCode = 'CU', city = 'Kolkata' WHERE id = 'univ_cu_ba' AND name LIKE 'Bankim Sardar College%'")
+    suspend fun ensureLegacyCollegeNamesNormalized()
+
+    @Query("UPDATE users SET stateId = 'state_wb', collegeId = 'col_bankim_sardar' WHERE universityId = 'univ_cu_ba' AND stateId = '' AND collegeId = ''")
+    suspend fun backfillLegacyCuUsers()
+
+    @Query("UPDATE users SET stateId = 'state_dl' WHERE universityId IN ('univ_du_ba', 'univ_du_bcom') AND stateId = ''")
+    suspend fun backfillLegacyDuUsers()
+
+    @Query("UPDATE users SET stateId = 'state_wb', collegeId = 'col_ju_main' WHERE universityId = 'univ_ju_bsc' AND stateId = ''")
+    suspend fun backfillLegacyJuUsers()
+
+    suspend fun backfillLegacyUniversityStateAndCourses() {
+        backfillDelhiUniversityState()
+        backfillUniversitySupportedCourses()
+        backfillLegacyCuUsers()
+        backfillLegacyDuUsers()
+        backfillLegacyJuUsers()
+    }
 }
+

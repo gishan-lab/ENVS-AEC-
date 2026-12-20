@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Theme — Navy Blue, Golden, and White inspired by the uploaded Bankim Sardar College crest
+// Light Theme — Royal Blue, Golden, and White inspired by the official ENVS / AEC® logo
 val AcademicIndigo = Color(0xFF081B4B) // Deep Crest Navy
 val AcademicIndigoContainer = Color(0xFFDCE6FF)
 val OnAcademicIndigoContainer = Color(0xFF051238)

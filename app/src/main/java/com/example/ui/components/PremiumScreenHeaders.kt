@@ -61,7 +61,7 @@ fun subjectVisualStyleFor(code: String, name: String, index: Int): SubjectVisual
             icon = Icons.Default.AccountBalance,
             badgeBg = Color(0x33FFFFFF)
         )
-        key.contains("beng") || key.contains("bangla") -> SubjectVisualStyle(
+        key.contains("beng") || key.contains("bangla") || key.contains("বাংলা") -> SubjectVisualStyle(
             gradient = listOf(Color(0xFF18BA5E), Color(0xFF077438)),
             icon = Icons.AutoMirrored.Filled.MenuBook,
             badgeBg = Color(0x33FFFFFF)
@@ -79,6 +79,16 @@ fun subjectVisualStyleFor(code: String, name: String, index: Int): SubjectVisual
         key.contains("eng") || key.contains("aec") -> SubjectVisualStyle(
             gradient = listOf(Color(0xFF9344F5), Color(0xFF4F16A8)),
             icon = Icons.Default.Translate,
+            badgeBg = Color(0x33FFFFFF)
+        )
+        key.contains("hist") || key.contains("ইতিহাস") -> SubjectVisualStyle(
+            gradient = listOf(Color(0xFFC23B22), Color(0xFF7D1B0C)),
+            icon = Icons.Default.HistoryEdu,
+            badgeBg = Color(0x33FFFFFF)
+        )
+        key.contains("edu") || key.contains("cc-1") || key.contains("শিক্ষা") -> SubjectVisualStyle(
+            gradient = listOf(Color(0xFF1565C0), Color(0xFF08306B)),
+            icon = Icons.Default.School,
             badgeBg = Color(0x33FFFFFF)
         )
         else -> {
@@ -159,13 +169,19 @@ fun RoyalNavyCurvedTopBar(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CollegeCrestLogo(
+                        logoPath = null,
+                        size = 28.dp,
+                        showGoldRing = true
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = titleIcon,
                         contentDescription = null,
                         tint = EnvsBrandPalette.GoldBright,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,

@@ -33,6 +33,7 @@ import com.example.data.local.PreviousYearPaperEntity
 import com.example.data.model.AppLanguage
 import com.example.ui.AcademicCatalogState
 import com.example.ui.ScholarViewModel
+import com.example.ui.components.CollegeCrestLogo
 import com.example.ui.StudentPrivateState
 import com.example.ui.components.PdfPagePreviewDialog
 import com.example.ui.components.parseStringList
@@ -115,13 +116,23 @@ fun PreviousYearPapersScreen(
                 }
             },
             title = {
-                Column {
-                    Text("Previous Year Papers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Question Papers, Answers & Important Qs",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFF7C331)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CollegeCrestLogo(
+                        logoPath = null,
+                        size = 32.dp,
+                        showGoldRing = true
                     )
+                    Column {
+                        Text("Previous Year Papers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Question Papers, Answers & Important Qs",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFF7C331)
+                        )
+                    }
                 }
             },
             actions = {

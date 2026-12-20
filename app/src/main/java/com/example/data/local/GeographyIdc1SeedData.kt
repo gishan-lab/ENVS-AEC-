@@ -1,8 +1,10 @@
 package com.example.data.local
 
+import kotlinx.coroutines.flow.first
+
 /**
  * Complete, structured 1st-Year Bengali Geography curriculum for "IDC 1 (Geography)"
- * transcribed and organized from Geography_First_Year_All_Questions_Answers_Bengali.pdf
+ * transcribed and organized from Geography_First_Year_All_Questions_Answers_Bengali (1).pdf
  * into Subject -> 7 Chapters -> Rich Study Notes + Comparison Tables + All Q&A + MCQs + Mock Test.
  */
 object GeographyIdc1SeedData {
@@ -13,7 +15,7 @@ object GeographyIdc1SeedData {
     const val SUBJECT_CODE = "IDC 1"
     const val SUBJECT_NAME = "IDC 1 (Geography)"
     const val PDF_ASSET_URI = "asset://idc1_geography_notes_bengali.pdf"
-    const val PDF_DISPLAY_NAME = "IDC_1_Geography_First_Year_Bengali.pdf"
+    const val PDF_DISPLAY_NAME = "Geography_First_Year_All_Questions_Answers_Bengali (1).pdf"
 
     val subject = SubjectEntity(
         id = SUBJECT_ID,
@@ -29,49 +31,56 @@ object GeographyIdc1SeedData {
             subjectId = SUBJECT_ID,
             number = 1,
             title = "মানচিত্র (Map)",
-            overview = "মানচিত্রের সংজ্ঞা, ৬টি প্রধান উপাদান, মানচিত্র ও স্কেচের পার্থক্য, মানচিত্রের শ্রেণিবিভাগ, গুরুত্ব ও ব্যবহার, বৃহৎ ও ক্ষুদ্র স্কেলের মানচিত্র এবং প্রাকৃতিক ও সাংস্কৃতিক মানচিত্রের পার্থক্য।"
+            overview = "মানচিত্রের সংজ্ঞা, ৬টি প্রধান উপাদান, মানচিত্র ও স্কেচের পার্থক্য, মানচিত্রের শ্রেণিবিভাগ, গুরুত্ব ও ব্যবহার, বৃহৎ ও ক্ষুদ্র স্কেলের মানচিত্র এবং প্রাকৃতিক ও সাংস্কৃতিক মানচিত্রের পার্থক্য।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_2",
             subjectId = SUBJECT_ID,
             number = 2,
             title = "স্কেল (Scale)",
-            overview = "মানচিত্র স্কেলের সংজ্ঞা, তিন প্রকার স্কেল (বিবৃতিমূলক, রৈখিক/গ্রাফিক্যাল, ভগ্নাংশ বা R.F.), রৈখিক ও ভার্নিয়ার স্কেলের পার্থক্য, ভগ্নাংশ ও ভার্নিয়ার স্কেলের পার্থক্য এবং স্কেলের ব্যবহার।"
+            overview = "মানচিত্র স্কেলের সংজ্ঞা, তিন প্রকার স্কেল (বিবৃতিমূলক, রৈখিক/গ্রাফিক্যাল, ভগ্নাংশ বা R.F.), রৈখিক ও ভার্নিয়ার স্কেলের পার্থক্য, ভগ্নাংশ ও ভার্নিয়ার স্কেলের পার্থক্য এবং স্কেলের ব্যবহার।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_3",
             subjectId = SUBJECT_ID,
             number = 3,
             title = "জীববৈচিত্র্য (Biodiversity)",
-            overview = "জীববৈচিত্র্যের প্রকারভেদ, IUCN-এর লাল তালিকার ৯টি শ্রেণিবিভাগ, ইন-সিটু ও এক্স-সিটু সংরক্ষণ পদ্ধতি, জীববৈচিত্র্যের হটস্পট, সংরক্ষণের প্রয়োজনীয়তা এবং হ্রাসের কারণ।"
+            overview = "জীববৈচিত্র্যের প্রকারভেদ, IUCN-এর লাল তালিকার ৯টি শ্রেণিবিভাগ, ইন-সিটু ও এক্স-সিটু সংরক্ষণ পদ্ধতি, জীববৈচিত্র্যের হটস্পট, সংরক্ষণের প্রয়োজনীয়তা এবং হ্রাসের কারণ।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_4",
             subjectId = SUBJECT_ID,
             number = 4,
-            title = "বনসম্পদ ও বন সংরক্ষণ (Forest Resources)",
-            overview = "অরণ্য সম্পদের গুরুত্ব, অরণ্য ও কৃষির পারস্পরিক সম্পর্ক, বনসৃজন, সামাজিক বনসৃজন, বন্যপ্রাণী সংরক্ষণ, বন সংরক্ষণের কারণ ও সরকারি ব্যবস্থাপনা।"
+            title = "বনসম্পদ ও বন সংরক্ষণ",
+            overview = "অরণ্য সম্পদের গুরুত্ব, অরণ্য ও কৃষির পারস্পরিক সম্পর্ক, বনসৃজন, সামাজিক বনসৃজন, বন্যপ্রাণী সংরক্ষণ, বন সংরক্ষণের কারণ ও সরকারি ব্যবস্থাপনা।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_5",
             subjectId = SUBJECT_ID,
             number = 5,
-            title = "ভূমিরূপ ও বিবর্তন (Landforms & Evolution)",
-            overview = "ভূমিরূপের শ্রেণিবিভাগ (পর্বত, মালভূমি, সমভূমি, উপত্যকা), বিবর্তনের অন্তর্জাত ও বহির্জাত প্রক্রিয়া, ভূতাত্ত্বিক বিবর্তন এবং ভূমিরূপ গঠনের প্রধান কারণ।"
+            title = "ভূমিরূপ ও বিবর্তন",
+            overview = "ভূমিরূপের শ্রেণিবিভাগ (পর্বত, মালভূমি, সমভূমি, উপত্যকা), বিবর্তনের অন্তর্জাত ও বহির্জাত প্রক্রিয়া, ভূতাত্ত্বিক বিবর্তন এবং ভূমিরূপ গঠনের প্রধান কারণ।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_6",
             subjectId = SUBJECT_ID,
             number = 6,
             title = "মৃত্তিকা (Soil)",
-            overview = "মৃত্তিকার উৎপত্তির ৫টি নিয়ন্ত্রক উপাদান, মৃত্তিকা সৃষ্টির ৬টি প্রক্রিয়া, এলুভিয়েশন ও ইলুভিয়েশনের পার্থক্য (E ও B স্তর), মৃত্তিকার স্তরবিন্যাস (O, A, E, B, C, R) ও গঠনের কারণ।"
+            overview = "মৃত্তিকার উৎপত্তির ৫টি নিয়ন্ত্রক উপাদান, মৃত্তিকা সৃষ্টির ৬টি প্রক্রিয়া, এলুভিয়েশন ও ইলুভিয়েশনের পার্থক্য (E ও B স্তর), মৃত্তিকার স্তরবিন্যাস (O, A, E, B, C, R) ও গঠনের কারণ।",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_geo_7",
             subjectId = SUBJECT_ID,
             number = 7,
             title = "জলবায়ু পরিবর্তন (Climate Change)",
-            overview = "জলবায়ু পরিবর্তন, বায়ুদূষণ, অ্যাসিড বৃষ্টি, গ্রিনহাউস প্রভাব ও গ্যাস (CO₂, CH₄, N₂O, O₃, CFC), গ্লোবাল ওয়ার্মিং, শব্দদূষণ, ওজোন স্তর ক্ষয় এবং CFC প্রতিরোধের উপায়।"
+            overview = "জলবায়ু পরিবর্তন, বায়ুদূষণ, অ্যাসিড বৃষ্টি, গ্রিনহাউস প্রভাব ও গ্যাস (CO₂, CH₄, N₂O, O₃, CFC), গ্লোবাল ওয়ার্মিং, শব্দদূষণ, ওজোন স্তর ক্ষয় এবং CFC প্রতিরোধের উপায়।",
+            sourcePdfName = PDF_DISPLAY_NAME
         )
     )
 
@@ -79,7 +88,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_1",
             chapterId = "ch_geo_1",
-            title = "অধ্যায় ১: মানচিত্র (Map) — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ১: মানচিত্র (Map)",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "পৃথিবীর সমগ্র অংশ বা কোনো নির্দিষ্ট অংশকে নির্দিষ্ট স্কেল অনুসারে সমতল কাগজের ওপর প্রচলিত চিহ্ন, প্রতীক ও রং ব্যবহার করে ছোট আকারে প্রকাশ করাকে মানচিত্র বলে।",
@@ -118,7 +127,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_2",
             chapterId = "ch_geo_2",
-            title = "অধ্যায় ২: স্কেল (Scale) — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ২: স্কেল (Scale)",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "মানচিত্রের দুটি স্থানের মধ্যবর্তী দূরত্ব এবং ভূ-পৃষ্ঠের ওই দুটি স্থানের প্রকৃত দূরত্বের অনুপাতকে স্কেল বলে।",
@@ -155,7 +164,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_3",
             chapterId = "ch_geo_3",
-            title = "অধ্যায় ৩: জীববৈচিত্র্য (Biodiversity) — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ৩: জীববৈচিত্র্য (Biodiversity)",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "পৃথিবীতে বসবাসকারী বিভিন্ন প্রজাতির উদ্ভিদ, প্রাণী ও অণুজীব এবং তাদের মধ্যে বিদ্যমান বৈচিত্র্যকে জীববৈচিত্র্য বলে।",
@@ -194,7 +203,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_4",
             chapterId = "ch_geo_4",
-            title = "অধ্যায় ৪: বনসম্পদ ও বন সংরক্ষণ — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ৪: বনসম্পদ ও বন সংরক্ষণ",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "বনভূমি থেকে প্রাপ্ত কাঠ, জ্বালানি, ঔষধি গাছ, ফলমূল, রবার, মধু ইত্যাদি প্রাকৃতিক সম্পদকে অরণ্য সম্পদ বলে।",
@@ -231,7 +240,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_5",
             chapterId = "ch_geo_5",
-            title = "অধ্যায় ৫: ভূমিরূপ ও বিবর্তন — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ৫: ভূমিরূপ ও বিবর্তন",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "পৃথিবীর উপরিভাগে প্রাকৃতিক শক্তির প্রভাবে সৃষ্ট বিভিন্ন উঁচু-নিচু আকৃতিকে ভূমিরূপ বলে।",
@@ -266,7 +275,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_6",
             chapterId = "ch_geo_6",
-            title = "অধ্যায় ৬: মৃত্তিকা (Soil) — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ৬: মৃত্তিকা (Soil)",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "শিলার চূর্ণবিচূর্ণ পদার্থ, জৈব পদার্থ, জল ও বায়ুর মিশ্রণে গঠিত উদ্ভিদ জন্মানোর উপযোগী পৃথিবীর উপরিভাগের স্তরকে মৃত্তিকা বলে।",
@@ -304,7 +313,7 @@ object GeographyIdc1SeedData {
         StudyMaterialEntity(
             id = "mat_geo_7",
             chapterId = "ch_geo_7",
-            title = "অধ্যায় ৭: জলবায়ু পরিবর্তন (Climate Change) — সম্পূর্ণ নোটস",
+            title = "অধ্যায় ৭: জলবায়ু পরিবর্তন (Climate Change)",
             type = "DETAILED_NOTES",
             originalLanguage = "bn",
             summary = "দীর্ঘ সময় ধরে পৃথিবীর তাপমাত্রা, বৃষ্টিপাত, বায়ুপ্রবাহ ও আবহাওয়ার অন্যান্য বৈশিষ্ট্যের উল্লেখযোগ্য পরিবর্তনকে জলবায়ু পরিবর্তন বলে।",
@@ -1141,6 +1150,8 @@ object GeographyIdc1SeedData {
     )
 
     suspend fun seedIfMissing(dao: ScholarDao) {
+        val existingChapters = dao.observeApprovedChapters().first()
+            .filter { it.subjectId == SUBJECT_ID }
         if (dao.countChaptersForSubject(SUBJECT_ID) < chapters.size) {
             dao.insertSubject(subject)
             dao.insertChapters(chapters)
@@ -1151,6 +1162,10 @@ object GeographyIdc1SeedData {
             }
             dao.insertQuestions(orderedQuestions)
             dao.insertMockTest(mockTest)
+        } else if (existingChapters.any { it.sourcePdfName != PDF_DISPLAY_NAME || it.title != chapters.find { c -> c.id == it.id }?.title }) {
+            dao.insertSubject(subject)
+            dao.insertChapters(chapters)
+            dao.insertStudyMaterials(materials)
         }
     }
 }

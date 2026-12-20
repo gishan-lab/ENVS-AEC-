@@ -4,6 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -23,10 +29,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
 import com.example.data.model.UserRole
+import com.example.network.WelcomeMessageTemplates
 import com.example.ui.ScholarViewModel
 import com.example.ui.components.BrandLoadingOverlay
 import com.example.ui.components.BrandSplashScreen
+import com.example.ui.components.CollegeCrestLogo
+import com.example.ui.components.FloatingAiAgentOverlay
 import com.example.ui.components.PremiumCurvedBottomNavigation
 import com.example.ui.screens.*
 import com.example.ui.theme.ScholarHubTheme
@@ -63,6 +80,7 @@ class MainActivity : ComponentActivity() {
             val leaderboard by viewModel.leaderboard.collectAsStateWithLifecycle()
             val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
             val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+            val pendingWelcomeStudentName by viewModel.pendingWelcomeStudentName.collectAsStateWithLifecycle()
 
             var showSplash by remember { mutableStateOf(true) }
 
@@ -301,6 +319,34 @@ class MainActivity : ComponentActivity() {
                                         NavHost(
                                             navController = navController,
                                             startDestination = ROUTE_HOME,
+                                            enterTransition = {
+                                                fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                                    slideInHorizontally(
+                                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                                        initialOffsetX = { it / 14 }
+                                                    )
+                                            },
+                                            exitTransition = {
+                                                fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
+                                                    slideOutHorizontally(
+                                                        animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                                        targetOffsetX = { -it / 18 }
+                                                    )
+                                            },
+                                            popEnterTransition = {
+                                                fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                                    slideInHorizontally(
+                                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                                        initialOffsetX = { -it / 14 }
+                                                    )
+                                            },
+                                            popExitTransition = {
+                                                fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
+                                                    slideOutHorizontally(
+                                                        animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                                        targetOffsetX = { it / 18 }
+                                                    )
+                                            },
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .padding(innerPadding)
@@ -450,9 +496,128 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        val welcomeName = pendingWelcomeStudentName
+                        val activeUser = currentUser
+                        if (!showSplash && activeUser != null && activeUser.role != UserRole.SUPER_ADMIN.name && !welcomeName.isNullOrBlank()) {
+                            StudentRegistrationWelcomeDialog(
+                                studentName = welcomeName,
+                                activeLogoPath = branding.activeLogoPath,
+                                onDismiss = { viewModel.dismissWelcomeModal() }
+                            )
+                        }
+
+                        val activeUserForAi = currentUser
+                        if (!showSplash && activeUserForAi != null) {
+                            FloatingAiAgentOverlay(
+                                aiRepository = viewModel.aiRepository,
+                                catalog = catalog,
+                                currentLanguage = preferences.language.code,
+                                studentName = activeUserForAi.fullName
+                            )
+                        }
+
                         if (isBusy) {
                             BrandLoadingOverlay(branding = branding)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentRegistrationWelcomeDialog(
+    studentName: String,
+    activeLogoPath: String?,
+    onDismiss: () -> Unit
+) {
+    val welcomeBody = remember(studentName) {
+        WelcomeMessageTemplates.buildBengaliWelcomeMessage(studentName)
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(2.dp, Color(0xFFF7C331)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("student_welcome_modal")
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFF061A4C), Color(0xFF10358B), Color(0xFF061A4C))
+                            )
+                        )
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CollegeCrestLogo(
+                            logoPath = activeLogoPath,
+                            size = 64.dp,
+                            showGoldRing = true
+                        )
+                        Text(
+                            text = WelcomeMessageTemplates.WELCOME_NOTIFICATION_TITLE,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFF7C331)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = welcomeBody,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, bottom = 18.dp)
+                ) {
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0D2E7A),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("dismiss_welcome_modal_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFFF7C331),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "শুরু করো • Continue to App",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

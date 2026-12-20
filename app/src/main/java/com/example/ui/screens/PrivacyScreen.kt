@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -25,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +48,8 @@ import com.example.ui.StudentPrivateState
 import com.example.ui.components.CollegeCrestLogo
 import com.example.util.BrandConstants
 import com.example.util.privacyStringsFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class ActivePrivacyDialog {
     POLICY,
@@ -146,11 +153,12 @@ fun PrivacyScreen(
                                 val spacing = if (maxWidth > 520.dp) 16.dp else 10.dp
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(spacing)
+                                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     PrivacyTopShowcaseImage(
                                         drawableRes = R.drawable.img_privacy_showcase_1,
-                                        contentDesc = "Creator addressing students at Bankim Sardar College",
+                                        contentDesc = "Creator addressing college students",
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("privacy_uploaded_image_1"),
@@ -158,7 +166,7 @@ fun PrivacyScreen(
                                     )
                                     PrivacyTopShowcaseImage(
                                         drawableRes = R.drawable.img_privacy_showcase_2,
-                                        contentDesc = "Creator evening portrait",
+                                        contentDesc = "Creator outdoor portrait",
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("privacy_uploaded_image_2"),
@@ -594,6 +602,14 @@ fun PrivacyScreen(
 
     // Full-Quality Natural Proportions Lightbox Preview on Image Tap
     zoomedPhotoRes?.let { resId ->
+        val context = LocalContext.current
+        var lightboxState by remember(resId) {
+            mutableStateOf<PrivacyShowcaseImageState>(PrivacyShowcaseImageState.Loading)
+        }
+        LaunchedEffect(resId) {
+            lightboxState = PrivacyShowcaseImageState.Loading
+            lightboxState = decodeShowcaseDrawable(context, resId, maxEdge = 1600)
+        }
         Dialog(
             onDismissRequest = { zoomedPhotoRes = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -601,19 +617,36 @@ fun PrivacyScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.9f))
+                    .background(Color.Black.copy(alpha = 0.92f))
                     .clickable { zoomedPhotoRes = null }
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = resId),
-                    contentDescription = "Full-resolution uploaded image preview",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                )
+                when (val s = lightboxState) {
+                    is PrivacyShowcaseImageState.Loading -> {
+                        CircularProgressIndicator(color = Color(0xFFF7C331))
+                    }
+                    is PrivacyShowcaseImageState.Loaded -> {
+                        Image(
+                            bitmap = s.bitmap,
+                            contentDescription = "Full-resolution uploaded image preview",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(s.aspectRatio)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                    }
+                    is PrivacyShowcaseImageState.Error -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.BrokenImage, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
+                            Text(s.message, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 IconButton(
                     onClick = { zoomedPhotoRes = null },
                     modifier = Modifier
@@ -627,6 +660,52 @@ fun PrivacyScreen(
     }
 }
 
+private sealed interface PrivacyShowcaseImageState {
+    data object Loading : PrivacyShowcaseImageState
+    data class Loaded(val bitmap: ImageBitmap, val aspectRatio: Float) : PrivacyShowcaseImageState
+    data class Error(val message: String) : PrivacyShowcaseImageState
+}
+
+private suspend fun decodeShowcaseDrawable(
+    context: Context,
+    drawableRes: Int,
+    maxEdge: Int
+): PrivacyShowcaseImageState = withContext(Dispatchers.IO) {
+    try {
+        val res = context.resources
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        res.openRawResource(drawableRes).use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        val origW = bounds.outWidth
+        val origH = bounds.outHeight
+        if (origW <= 0 || origH <= 0) {
+            return@withContext PrivacyShowcaseImageState.Error("Unable to read image dimensions.")
+        }
+
+        var sampleSize = 1
+        val longest = maxOf(origW, origH)
+        while (longest / sampleSize > maxEdge) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val bitmap = res.openRawResource(drawableRes).use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        } ?: return@withContext PrivacyShowcaseImageState.Error("Could not decode image.")
+
+        val aspect = bitmap.width.toFloat() / bitmap.height.toFloat().coerceAtLeast(1f)
+        PrivacyShowcaseImageState.Loaded(bitmap.asImageBitmap(), aspect)
+    } catch (e: OutOfMemoryError) {
+        PrivacyShowcaseImageState.Error("Memory limit reached while loading image.")
+    } catch (e: Exception) {
+        PrivacyShowcaseImageState.Error(e.message ?: "Failed to load image.")
+    }
+}
+
 @Composable
 private fun PrivacyTopShowcaseImage(
     drawableRes: Int,
@@ -634,22 +713,81 @@ private fun PrivacyTopShowcaseImage(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    var reloadNonce by remember { mutableIntStateOf(0) }
+    var imageState by remember(drawableRes) {
+        mutableStateOf<PrivacyShowcaseImageState>(PrivacyShowcaseImageState.Loading)
+    }
+
+    LaunchedEffect(drawableRes, reloadNonce) {
+        imageState = PrivacyShowcaseImageState.Loading
+        imageState = decodeShowcaseDrawable(context, drawableRes, maxEdge = 1280)
+    }
+
+    val aspectRatio = (imageState as? PrivacyShowcaseImageState.Loaded)?.aspectRatio ?: (1086f / 1448f)
+
     Surface(
         shape = RoundedCornerShape(18.dp),
         shadowElevation = 6.dp,
         border = BorderStroke(1.5.dp, Color(0xFFF7C331).copy(alpha = 0.75f)),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier
-            .aspectRatio(1086f / 1448f)
+            .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = imageState is PrivacyShowcaseImageState.Loaded, onClick = onClick)
     ) {
-        Image(
-            painter = painterResource(id = drawableRes),
-            contentDescription = contentDesc,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
+        when (val state = imageState) {
+            is PrivacyShowcaseImageState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 2.5.dp
+                    )
+                }
+            }
+            is PrivacyShowcaseImageState.Loaded -> {
+                Image(
+                    bitmap = state.bitmap,
+                    contentDescription = contentDesc,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            is PrivacyShowcaseImageState.Error -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        Icons.Default.BrokenImage,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { reloadNonce++ },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("Retry", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 

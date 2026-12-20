@@ -1,0 +1,23 @@
+{
+  "name": "ENVS / AEC® – All College & University Learning Platform",
+  "short_name": "ENVS / AEC®",
+  "description": "All College & University Smart Learning Platform for BA, BSc, BCom, BCA, BSW, MA, MSc, MCom & More.",
+  "start_url": "./ENVS_AEC_Web_App.html",
+  "display": "standalone",
+  "background_color": "#04175E",
+  "theme_color": "#04175E",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

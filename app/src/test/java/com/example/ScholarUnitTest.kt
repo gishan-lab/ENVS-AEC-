@@ -63,11 +63,12 @@ class ScholarUnitTest {
     }
 
     @Test
-    fun `exact college branding constants and non-endorsement notice match requirements`() {
-        assertEquals("BANKIM SARDAR COLLEGE", BrandConstants.COLLEGE_NAME)
+    fun `exact all-college branding constants and non-endorsement notice match requirements`() {
+        assertEquals("ALL COLLEGE & UNIVERSITY LEARNING PLATFORM", BrandConstants.COLLEGE_NAME)
         assertEquals("ENVS / AEC®", BrandConstants.PLATFORM_TITLE)
         assertEquals("Learn • Practice • Achieve", BrandConstants.MOTTO)
         assertEquals("Smart Learning Platform", BrandConstants.PLATFORM_SUBTITLE)
+        assertEquals("ENVS / AEC® – All College & University Learning Platform", BrandConstants.LOGO_CONTENT_DESC)
         assertTrue(BrandConstants.DISCLAIMER_TEXT.contains("do not constitute an official college website or institutional endorsement"))
     }
 

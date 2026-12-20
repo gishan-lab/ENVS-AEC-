@@ -293,6 +293,54 @@ fun StudyMaterialRichReader(
                 Text(material.title, style = MaterialTheme.typography.headlineMedium)
                 Text(material.summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+                if (material.sourcePdfPath != null && onPreviewPdf != null) {
+                    val exactPdfName = material.sourcePdfName ?: "${material.title}.pdf"
+                    Surface(
+                        onClick = { onPreviewPdf(material.sourcePdfPath, exactPdfName) },
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PictureAsPdf,
+                                contentDescription = "PDF File",
+                                tint = androidx.compose.ui.graphics.Color(0xFFD93025),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Surface(
+                                color = androidx.compose.ui.graphics.Color(0xFFFFEAE8),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "PDF File",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = androidx.compose.ui.graphics.Color(0xFFD93025),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = exactPdfName,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "Open",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
                 if (material.needsAdminReview) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,

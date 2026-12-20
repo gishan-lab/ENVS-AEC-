@@ -135,13 +135,23 @@ fun AchievementsScreen(
                 }
             },
             title = {
-                Column {
-                    Text("MY CERTIFICATES & XP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        "$validCertCount Unlocked • Min ${certSettings.minPassPercentage}% Exam Required",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFF7C331)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CollegeCrestLogo(
+                        logoPath = branding.activeLogoPath,
+                        size = 32.dp,
+                        showGoldRing = true
                     )
+                    Column {
+                        Text("MY CERTIFICATES & XP", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "$validCertCount Unlocked • Min ${certSettings.minPassPercentage}% Exam Required",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFF7C331)
+                        )
+                    }
                 }
             },
             actions = {

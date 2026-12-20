@@ -30,6 +30,9 @@ import com.example.audio.rememberAudioLearningManager
 import com.example.data.local.*
 import com.example.data.model.AppLanguage
 import com.example.ui.ScholarViewModel
+import com.example.ui.components.CollegeCrestLogo
+import com.example.ui.components.NewAddedBadge
+import com.example.ui.components.isNewAddedPdf
 import com.example.ui.StudentPrivateState
 import com.example.ui.components.CollegeBannerImage
 import com.example.ui.components.FirebaseAiNoticeBanner
@@ -142,10 +145,21 @@ fun ChapterReadingScreen(
                 }, modifier = Modifier.testTag("chapter_reading_back")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Chapter Reading", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    if (subject != null) {
-                        Text(subject.name, style = MaterialTheme.typography.labelSmall, color = Color(0xFFF7C331))
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CollegeCrestLogo(
+                        logoPath = null,
+                        size = 30.dp,
+                        showGoldRing = true
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Chapter Reading", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                        if (subject != null) {
+                            Text(subject.name, style = MaterialTheme.typography.labelSmall, color = Color(0xFFF7C331))
+                        }
                     }
                 }
                 IconButton(
@@ -255,6 +269,30 @@ fun ChapterReadingScreen(
                             Icon(if (isCompleted) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isCompleted) strings.completedBadge else strings.markCompleted)
+                        }
+                        val chapterPdfMat = materials.firstOrNull { !it.sourcePdfPath.isNullOrBlank() }
+                        if (chapterPdfMat?.sourcePdfPath != null) {
+                            val pdfName = chapterPdfMat.sourcePdfName ?: chapter.sourcePdfName ?: "${chapter.title}.pdf"
+                            Surface(
+                                onClick = { onPreviewPdf(chapterPdfMat.sourcePdfPath, pdfName) },
+                                color = Color(0xFFFFF1F0),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth().testTag("chapter_open_original_pdf")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF File", tint = Color(0xFFD93025), modifier = Modifier.size(20.dp))
+                                    Text("PDF File", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFD93025))
+                                    if (isNewAddedPdf(chapterPdfMat.id, chapterPdfMat.createdAt) || isNewAddedPdf(chapter.id, chapter.createdAt)) {
+                                        NewAddedBadge()
+                                    }
+                                    Text(pdfName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    Text("Open", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
                         }
                         if (hasCourseCert) {
                             Surface(

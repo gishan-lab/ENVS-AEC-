@@ -1,13 +1,25 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +31,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,13 +42,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.BrandingSettingsEntity
@@ -106,6 +124,128 @@ private val HERO_SLIDES = listOf(
     )
 )
 
+fun Modifier.premiumTouchTilt(
+    interactionSource: MutableInteractionSource,
+    maxTiltDegrees: Float = 7f,
+    pressedScale: Float = 0.965f
+): Modifier = composed {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
+    var targetTiltX by remember { mutableFloatStateOf(0f) }
+    var targetTiltY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(interactionSource, cardSize) {
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    val w = cardSize.width.coerceAtLeast(1).toFloat()
+                    val h = cardSize.height.coerceAtLeast(1).toFloat()
+                    val dx = ((interaction.pressPosition.x / w) - 0.5f) * 2f
+                    val dy = ((interaction.pressPosition.y / h) - 0.5f) * 2f
+                    targetTiltX = (-dy * maxTiltDegrees).coerceIn(-maxTiltDegrees, maxTiltDegrees)
+                    targetTiltY = (dx * maxTiltDegrees).coerceIn(-maxTiltDegrees, maxTiltDegrees)
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    targetTiltX = 0f
+                    targetTiltY = 0f
+                }
+            }
+        }
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "tilt_scale"
+    )
+    val rotX by animateFloatAsState(
+        targetValue = if (isPressed) targetTiltX else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "tilt_rot_x"
+    )
+    val rotY by animateFloatAsState(
+        targetValue = if (isPressed) targetTiltY else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "tilt_rot_y"
+    )
+    val density = LocalDensity.current.density
+
+    this
+        .onSizeChanged { cardSize = it }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            rotationX = rotX
+            rotationY = rotY
+            cameraDistance = 14f * density
+        }
+}
+
+fun Modifier.diagonalLightSweep(
+    durationMillis: Int = 4200,
+    peakAlpha: Float = 0.16f,
+    tint: Color = Color.White
+): Modifier = composed {
+    val transition = rememberInfiniteTransition(label = "light_sweep_transition")
+    val progress by transition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "light_sweep_progress"
+    )
+    this.drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            val startX = w * progress - w * 0.25f
+            val endX = startX + w * 0.45f
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, tint.copy(alpha = peakAlpha), Color.Transparent),
+                    start = Offset(startX, 0f),
+                    end = Offset(endX, h)
+                )
+            )
+        }
+    }
+}
+
+fun Modifier.staggeredEntrance(
+    index: Int,
+    stepDelayMillis: Int = 45
+): Modifier = composed {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+    val delay = (index * stepDelayMillis).coerceAtMost(260)
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, delayMillis = delay, easing = FastOutSlowInEasing),
+        label = "entrance_alpha"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 18f,
+        animationSpec = tween(durationMillis = 380, delayMillis = delay, easing = FastOutSlowInEasing),
+        label = "entrance_y"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.96f,
+        animationSpec = tween(durationMillis = 360, delayMillis = delay, easing = FastOutSlowInEasing),
+        label = "entrance_scale"
+    )
+    this.graphicsLayer {
+        this.alpha = alpha
+        this.translationY = offsetY
+        this.scaleX = scale
+        this.scaleY = scale
+    }
+}
+
 @Composable
 fun HomeMockupTopHeader(
     user: UserEntity,
@@ -115,6 +255,7 @@ fun HomeMockupTopHeader(
     unreadCount: Int,
     welcomePrefix: String,
     hasAchievementCrown: Boolean,
+    institutionLabel: String = "",
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSemesterClick: () -> Unit
@@ -162,6 +303,13 @@ fun HomeMockupTopHeader(
             // Curved white/gold wave along bottom edge of hero
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.3f
             val waveSurfaceColor = if (isDark) MaterialTheme.colorScheme.background else Color(0xFFF3F7FF)
+            RomanticHangingHeartsOverlay(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(66.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(end = 4.dp)
+            )
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -211,7 +359,7 @@ fun HomeMockupTopHeader(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = BrandConstants.COLLEGE_NAME,
+                            text = institutionLabel.ifBlank { BrandConstants.ALL_COLLEGE_TITLE },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
@@ -300,7 +448,12 @@ fun HomeMockupTopHeader(
             val isCompactNarrow = maxWidth < 360.dp
             val displayStudentId = user.studentId.ifBlank { user.id.uppercase() }
             val semesterTitle = semester?.title ?: "Select Semester"
-            val courseLabel = course?.let { "${it.code} (${it.name})" } ?: "Enrolled Course"
+            val baseCourseLabel = course?.let { "${it.code} (${it.name})" } ?: "Enrolled Course"
+            val subjectTag = listOfNotNull(
+                user.subjectName.takeIf { it.isNotBlank() },
+                user.subjectCode.takeIf { it.isNotBlank() }?.let { "($it)" }
+            ).joinToString(" ")
+            val courseLabel = if (subjectTag.isNotBlank()) "$baseCourseLabel • $subjectTag" else baseCourseLabel
 
             if (isCompactNarrow) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -350,9 +503,20 @@ private fun StudentWelcomeIdentityRow(
     displayStudentId: String,
     hasAchievementCrown: Boolean
 ) {
+    val crownPulse = rememberInfiniteTransition(label = "crown_pulse")
+    val crownScale by crownPulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "crown_scale"
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.staggeredEntrance(index = 0)
     ) {
         Box(contentAlignment = Alignment.TopStart) {
             UserAvatarBadge(
@@ -369,6 +533,10 @@ private fun StudentWelcomeIdentityRow(
                     modifier = Modifier
                         .size(22.dp)
                         .offset(x = (-2).dp, y = (-2).dp)
+                        .graphicsLayer {
+                            scaleX = crownScale
+                            scaleY = crownScale
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -455,14 +623,18 @@ private fun SemesterPillCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.4.dp, GoldBright),
         shadowElevation = 5.dp,
         color = Color.Transparent,
         modifier = modifier
             .defaultMinSize(minHeight = 56.dp)
+            .staggeredEntrance(index = 1)
+            .premiumTouchTilt(interactionSource = interactionSource, maxTiltDegrees = 5f, pressedScale = 0.97f)
             .testTag("home_semester_card")
     ) {
         Row(
@@ -472,6 +644,7 @@ private fun SemesterPillCard(
                         colors = listOf(NavyMid, NavyDeep)
                     )
                 )
+                .diagonalLightSweep(durationMillis = 5200, peakAlpha = 0.12f, tint = GoldBright)
                 .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -528,24 +701,69 @@ fun DreamBigHeroBanner(
 ) {
     var slideIndex by remember { mutableIntStateOf(0) }
     val slide = HERO_SLIDES[slideIndex]
+    val heroTransition = rememberInfiniteTransition(label = "hero_banner_motion")
+    val bookFloatY by heroTransition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hero_book_float"
+    )
+    val haloScale by heroTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hero_halo_scale"
+    )
+    val pinkBorderPulse by heroTransition.animateFloat(
+        initialValue = 0.62f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hero_pink_border_pulse"
+    )
+    val ctaInteraction = remember { MutableInteractionSource() }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.2.dp, GoldBright.copy(alpha = 0.65f)),
-        shadowElevation = 6.dp,
+        border = BorderStroke(
+            width = 1.6.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    NeonPink.copy(alpha = pinkBorderPulse),
+                    GoldBright.copy(alpha = 0.92f),
+                    NeonPurple.copy(alpha = pinkBorderPulse)
+                )
+            )
+        ),
+        shadowElevation = 8.dp,
         color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
+            .staggeredEntrance(index = 1)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(NavyDeep, NavyBright, Color(0xFF0A2463))
+                        colors = listOf(
+                            Color(0xFF0A1D56),
+                            Color(0xFF28196E),
+                            Color(0xFF5A166C),
+                            Color(0xFF0B2568)
+                        )
                     )
                 )
+                .diagonalLightSweep(durationMillis = 4600, peakAlpha = 0.14f, tint = NeonPinkSoft)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -580,7 +798,7 @@ fun DreamBigHeroBanner(
                                 text = current.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontStyle = FontStyle.Italic,
-                                color = Color(0xFFE1ECFF),
+                                color = Color(0xFFEAE2FF),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -594,11 +812,19 @@ fun DreamBigHeroBanner(
                                         else -> onOpenNotices()
                                     }
                                 },
+                                interactionSource = ctaInteraction,
                                 shape = RoundedCornerShape(22.dp),
                                 color = GoldBright,
-                                shadowElevation = 3.dp,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                                shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 40.dp)
+                                    .graphicsLayer {
+                                        val ctaPulse = 1f + (haloScale - 1f) * 0.25f
+                                        scaleX = ctaPulse
+                                        scaleY = ctaPulse
+                                    }
+                                    .premiumTouchTilt(interactionSource = ctaInteraction, maxTiltDegrees = 4f, pressedScale = 0.96f)
                                     .testTag("home_hero_cta_button")
                             ) {
                                 Row(
@@ -623,46 +849,23 @@ fun DreamBigHeroBanner(
                         }
                     }
 
-                    // Radiant open-book emblem + "Your Success Our Mission"
+                    // Romantic Glowing Couple Heart + Floating Book Illustration + Mission Tag
                     Column(
                         modifier = Modifier.weight(0.95f),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Public, contentDescription = null, tint = Color(0xFF9EC5FF), modifier = Modifier.size(18.dp))
-                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = Color(0xFFBBD7FF), modifier = Modifier.size(18.dp))
-                            Icon(Icons.Default.Lightbulb, contentDescription = null, tint = GoldBright, modifier = Modifier.size(18.dp))
-                        }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(68.dp)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(Color(0x88F7C331), Color(0x00F7C331))
-                                    ),
-                                    shape = CircleShape
-                                )
-                        ) {
-                            Surface(
-                                color = Color(0x28FFFFFF),
-                                shape = CircleShape,
-                                border = BorderStroke(1.2.dp, GoldBright.copy(alpha = 0.85f)),
-                                modifier = Modifier.size(56.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                        contentDescription = "Smart Learning Illustration",
-                                        tint = GoldBright,
-                                        modifier = Modifier.size(32.dp)
-                                    )
+                                .size(92.dp)
+                                .graphicsLayer {
+                                    translationY = bookFloatY * 0.65f
                                 }
-                            }
+                        ) {
+                            RomanticCoupleHeartIllustration(
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                         Text(
                             text = "${slide.rightNoteTop}\n${slide.rightNoteBottom}",
@@ -684,10 +887,16 @@ fun DreamBigHeroBanner(
                 ) {
                     HERO_SLIDES.indices.forEach { idx ->
                         val active = idx == slideIndex
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) 18.dp else 7.dp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "hero_dot_width"
+                        )
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 4.dp)
-                                .size(if (active) 9.dp else 7.dp)
+                                .height(7.dp)
+                                .width(dotWidth)
                                 .clip(CircleShape)
                                 .background(if (active) GoldBright else Color.White.copy(alpha = 0.45f))
                                 .clickable { slideIndex = idx }
@@ -709,9 +918,9 @@ fun VibrantQuickActionRow(
 ) {
     val actions = listOf(
         Triple("My Courses", "Study & Learn", Icons.AutoMirrored.Filled.MenuBook) to (Color(0xFF1D8CF8) to Color(0xFF0A4EC2)),
-        Triple("AI Study", "Ask Anything", Icons.Default.Psychology) to (Color(0xFFA842F5) to Color(0xFF5D1AB8)),
+        Triple("Study Notes", "Ask Anything", Icons.Default.Psychology) to (Color(0xFFC03BFF) to Color(0xFF6B16C9)),
         Triple("Mock Test", "Test Knowledge", Icons.Default.FactCheck) to (Color(0xFF18BA5E) to Color(0xFF07793D)),
-        Triple("My History", "View Activity", Icons.Default.History) to (Color(0xFFFFB71B) to Color(0xFFDE6D00)),
+        Triple("My History", "View Activity", Icons.Default.History) to (Color(0xFFFFB71B) to Color(0xFFDE5B0A)),
         Triple("Certificates", "Get Certificate", Icons.Default.EmojiEvents) to (Color(0xFF0BB6C6) to Color(0xFF076D8E))
     )
     val tags = listOf(
@@ -734,7 +943,7 @@ fun VibrantQuickActionRow(
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
     ) {
-        val density = androidx.compose.ui.platform.LocalDensity.current
+        val density = LocalDensity.current
         val useSingleRow = maxWidth >= 360.dp && density.fontScale <= 1.2f
         if (useSingleRow) {
             Row(
@@ -743,6 +952,7 @@ fun VibrantQuickActionRow(
             ) {
                 actions.forEachIndexed { idx, (meta, gradientPair) ->
                     VibrantShortcutTile(
+                        tileIndex = idx,
                         title = meta.first,
                         subtitle = meta.second,
                         icon = meta.third,
@@ -764,6 +974,7 @@ fun VibrantQuickActionRow(
                     (0..2).forEach { idx ->
                         val (meta, gradientPair) = actions[idx]
                         VibrantShortcutTile(
+                            tileIndex = idx,
                             title = meta.first,
                             subtitle = meta.second,
                             icon = meta.third,
@@ -783,6 +994,7 @@ fun VibrantQuickActionRow(
                     (3..4).forEach { idx ->
                         val (meta, gradientPair) = actions[idx]
                         VibrantShortcutTile(
+                            tileIndex = idx,
                             title = meta.first,
                             subtitle = meta.second,
                             icon = meta.third,
@@ -802,6 +1014,7 @@ fun VibrantQuickActionRow(
 
 @Composable
 private fun VibrantShortcutTile(
+    tileIndex: Int,
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -810,64 +1023,179 @@ private fun VibrantShortcutTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val tileMotion = rememberInfiniteTransition(label = "tile_motion_$tileIndex")
+    val iconFloatY by tileMotion.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200 + tileIndex * 220, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tile_float_$tileIndex"
+    )
+    val goldBorderAlpha by tileMotion.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0.98f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tile_gold_border_$tileIndex"
+    )
+    val iconWaveAngle by tileMotion.animateFloat(
+        initialValue = -6f,
+        targetValue = 6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400 + tileIndex * 180, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tile_wave_$tileIndex"
+    )
+    val trophyGlowScale by tileMotion.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tile_trophy_scale"
+    )
+
+    val isCourses = tileIndex == 0
+    val isCert = tileIndex == 4
+    val neonGlowColor = when (tileIndex) {
+        0 -> NeonBlue
+        1 -> NeonPink
+        2 -> NeonGreen
+        3 -> NeonOrange
+        else -> NeonTeal
+    }
+    val secondaryBorderColor = when (tileIndex) {
+        0 -> GoldBright
+        1 -> NeonPurple
+        2 -> Color(0xFF86EFAC)
+        3 -> NeonPink
+        else -> NeonGold
+    }
+    val borderStroke = BorderStroke(
+        width = if (isCourses || isCert) 1.8.dp else 1.4.dp,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                neonGlowColor.copy(alpha = goldBorderAlpha),
+                secondaryBorderColor.copy(alpha = 0.72f + 0.25f * goldBorderAlpha)
+            )
+        )
+    )
+
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(16.dp),
-        shadowElevation = 4.dp,
+        border = borderStroke,
+        shadowElevation = if (isCourses) 9.dp else 6.dp,
         color = Color.Transparent,
-        modifier = modifier.defaultMinSize(minHeight = 96.dp)
+        modifier = modifier
+            .defaultMinSize(minHeight = 96.dp)
+            .staggeredEntrance(index = tileIndex + 1, stepDelayMillis = 45)
+            .premiumTouchTilt(
+                interactionSource = interactionSource,
+                maxTiltDegrees = if (isCourses) 9f else 7f,
+                pressedScale = 0.955f
+            )
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(colors = gradientColors))
-                .padding(horizontal = if (compactMode) 4.dp else 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .then(
+                    if (isCourses) {
+                        Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        GoldBright.copy(alpha = 0.14f * goldBorderAlpha),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .diagonalLightSweep(durationMillis = 3600, peakAlpha = 0.20f, tint = GoldBright)
+                    } else if (isCert) {
+                        Modifier.diagonalLightSweep(durationMillis = 4200, peakAlpha = 0.18f, tint = GoldBright)
+                    } else {
+                        Modifier.diagonalLightSweep(durationMillis = 5200 + tileIndex * 280, peakAlpha = 0.12f, tint = secondaryBorderColor)
+                    }
+                )
         ) {
-            Surface(
-                color = Color.White.copy(alpha = 0.22f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.size(if (compactMode) 34.dp else 38.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (compactMode) 4.dp else 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = if (title == "Certificates") GoldBright else Color.White,
-                        modifier = Modifier.size(if (compactMode) 20.dp else 22.dp)
-                    )
+                Surface(
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, secondaryBorderColor.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .size(if (compactMode) 38.dp else 44.dp)
+                        .graphicsLayer {
+                            when (tileIndex) {
+                                0, 1 -> {
+                                    translationY = iconFloatY * 0.8f
+                                }
+                                2 -> rotationZ = iconWaveAngle * 0.25f
+                                3 -> translationY = iconFloatY * 0.6f
+                                4 -> {
+                                    translationY = iconFloatY * 0.7f
+                                    scaleX = trophyGlowScale
+                                    scaleY = trophyGlowScale
+                                }
+                            }
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(2.dp)) {
+                        when (tileIndex) {
+                            0 -> Animated3DBookCoursesGraphic(modifier = Modifier.fillMaxSize())
+                            1 -> AnimatedBrainNotesGraphic(modifier = Modifier.fillMaxSize())
+                            2 -> AnimatedMockTestGraphic(modifier = Modifier.fillMaxSize())
+                            3 -> AnimatedClockHistoryGraphic(modifier = Modifier.fillMaxSize())
+                            else -> AnimatedCertificateTrophyGraphic(modifier = Modifier.fillMaxSize())
+                        }
+                    }
                 }
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = if (compactMode) 10.5.sp else 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = if (compactMode) 8.sp else 9.5.sp,
-                    color = Color(0xFFF2F6FF),
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compactMode) 10.5.sp else 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    textAlign = TextAlign.Center
                 )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(if (compactMode) 10.dp else 12.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = if (compactMode) 8.sp else 9.5.sp,
+                        color = Color(0xFFF2F6FF),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = if (isCourses) GoldBright else Color.White,
+                        modifier = Modifier.size(if (compactMode) 10.dp else 12.dp)
+                    )
+                }
             }
         }
     }
@@ -942,8 +1270,33 @@ private fun LearningProgressCard(
 ) {
     val animatedSweep by animateFloatAsState(
         targetValue = (completionPercent / 100f) * 360f,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
         label = "progress_ring_sweep"
+    )
+    val animatedPercent by animateIntAsState(
+        targetValue = completionPercent,
+        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        label = "progress_percent_counter"
+    )
+    val animatedCompletedCount by animateIntAsState(
+        targetValue = completedChapters,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "progress_done_counter"
+    )
+    val animatedTotalCount by animateIntAsState(
+        targetValue = totalChapters,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "progress_total_counter"
+    )
+    val ringGlowTransition = rememberInfiniteTransition(label = "progress_ring_glow")
+    val ringGlowAlpha by ringGlowTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.58f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "progress_ring_aura"
     )
     val encouragementTitle = when {
         totalChapters == 0 -> "No Chapters Yet"
@@ -972,7 +1325,9 @@ private fun LearningProgressCard(
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier.testTag("home_learning_progress_card")
+        modifier = modifier
+            .staggeredEntrance(index = 4)
+            .testTag("home_learning_progress_card")
     ) {
         Column(
             modifier = Modifier
@@ -1027,13 +1382,23 @@ private fun LearningProgressCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Circular Progress Ring
+                // Glowing Circular Progress Ring
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(72.dp)
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
                         val strokeWidth = 9.dp.toPx()
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    NeonPink.copy(alpha = ringGlowAlpha * 0.30f),
+                                    NeonPurple.copy(alpha = ringGlowAlpha * 0.14f),
+                                    Color.Transparent
+                                )
+                            ),
+                            radius = size.minDimension * 0.58f
+                        )
                         drawArc(
                             color = ringTrackColor,
                             startAngle = 0f,
@@ -1044,7 +1409,7 @@ private fun LearningProgressCard(
                         if (animatedSweep > 0f) {
                             drawArc(
                                 brush = Brush.sweepGradient(
-                                    colors = listOf(Color(0xFF0E8A4B), Color(0xFF28C76F), Color(0xFF0E8A4B))
+                                    colors = listOf(Color(0xFF0E8A4B), Color(0xFF28C76F), NeonTeal, Color(0xFF0E8A4B))
                                 ),
                                 startAngle = -90f,
                                 sweepAngle = animatedSweep,
@@ -1054,7 +1419,7 @@ private fun LearningProgressCard(
                         }
                     }
                     Text(
-                        text = "$completionPercent%",
+                        text = "$animatedPercent%",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = headlineColor
@@ -1078,7 +1443,7 @@ private fun LearningProgressCard(
                             Text("Completed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
-                            text = completedChapters.toString(),
+                            text = animatedCompletedCount.toString(),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = headlineColor
@@ -1097,7 +1462,7 @@ private fun LearningProgressCard(
                             Text("Total Chapters", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
-                            text = totalChapters.toString(),
+                            text = animatedTotalCount.toString(),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = headlineColor
@@ -1147,13 +1512,28 @@ private fun StudyStreakCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val streakInteraction = remember { MutableInteractionSource() }
+    val flameMotion = rememberInfiniteTransition(label = "streak_flame_motion")
+    val flameScale by flameMotion.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "streak_flame_scale"
+    )
     Surface(
         onClick = onClick,
+        interactionSource = streakInteraction,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.2.dp, GoldBright.copy(alpha = 0.7f)),
+        border = BorderStroke(1.2.dp, GoldBright.copy(alpha = 0.75f)),
         shadowElevation = 4.dp,
         color = Color.Transparent,
-        modifier = modifier.testTag("home_streak_card")
+        modifier = modifier
+            .staggeredEntrance(index = 5)
+            .premiumTouchTilt(interactionSource = streakInteraction, maxTiltDegrees = 6f, pressedScale = 0.965f)
+            .testTag("home_streak_card")
     ) {
         Box(
             modifier = Modifier
@@ -1163,6 +1543,7 @@ private fun StudyStreakCard(
                         colors = listOf(Color(0xFF081F5C), Color(0xFF242478), Color(0xFF3E1C7A))
                     )
                 )
+                .diagonalLightSweep(durationMillis = 5200, peakAlpha = 0.13f, tint = GoldBright)
                 .padding(12.dp)
         ) {
             Column(
@@ -1176,7 +1557,12 @@ private fun StudyStreakCard(
                     Surface(
                         color = Color(0x33FF9800),
                         shape = CircleShape,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier
+                            .size(28.dp)
+                            .graphicsLayer {
+                                scaleX = flameScale
+                                scaleY = flameScale
+                            }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -1648,11 +2034,20 @@ fun PremiumCurvedBottomNavigation(
                 .fillMaxWidth()
                 .height(74.dp)
         ) {
-            // Royal Navy curved dock with gold accent rim
+            // Royal Navy curved dock with romantic gold-pink neon accent rim
             Surface(
                 color = Color.Transparent,
                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-                border = BorderStroke(1.2.dp, GoldBright.copy(alpha = 0.7f)),
+                border = BorderStroke(
+                    width = 1.4.dp,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            NeonPink.copy(alpha = 0.78f),
+                            GoldBright.copy(alpha = 0.9f),
+                            NeonPink.copy(alpha = 0.78f)
+                        )
+                    )
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
@@ -1663,7 +2058,7 @@ fun PremiumCurvedBottomNavigation(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(NavyDeep, NavyMid, NavyDeep)
+                                colors = listOf(NavyDeep, Color(0xFF161E5E), NavyMid, Color(0xFF161E5E), NavyDeep)
                             )
                         )
                         .padding(horizontal = 8.dp),
@@ -1701,38 +2096,84 @@ fun PremiumCurvedBottomNavigation(
                 }
             }
 
-            // Elevated Center Circular Home Button with Gold Halo Ring
+            // Elevated Center Circular Home Button with Gold + Pink Halo Ring & Sparkle
             val isHome = currentRoute == "home"
-            Surface(
-                onClick = onSelectHome,
-                shape = CircleShape,
-                color = if (isHome) NavyBright else NavyDeep,
-                border = BorderStroke(if (isHome) 2.5.dp else 1.5.dp, GoldBright),
-                shadowElevation = 8.dp,
+            val fabPulse = rememberInfiniteTransition(label = "nav_home_halo")
+            val fabHaloScale by fabPulse.animateFloat(
+                initialValue = 1f,
+                targetValue = if (isHome) 1.09f else 1.02f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "nav_home_halo_scale"
+            )
+            val fabInteraction = remember { MutableInteractionSource() }
+            val fabPressed by fabInteraction.collectIsPressedAsState()
+            val fabPressScale by animateFloatAsState(
+                targetValue = if (fabPressed) 0.92f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "nav_home_press_scale"
+            )
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(60.dp)
+                    .size(66.dp)
                     .align(Alignment.TopCenter)
-                    .testTag("nav_home")
+                    .graphicsLayer {
+                        val s = fabPressScale * (1f + (fabHaloScale - 1f) * 0.45f)
+                        scaleX = s
+                        scaleY = s
+                    }
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Box(
+                    modifier = Modifier
+                        .size(66.dp)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    GoldBright.copy(alpha = if (isHome) 0.42f else 0.16f),
+                                    NeonPink.copy(alpha = if (isHome) 0.24f else 0.08f),
+                                    Color.Transparent
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                )
+                Surface(
+                    onClick = onSelectHome,
+                    interactionSource = fabInteraction,
+                    shape = CircleShape,
+                    color = if (isHome) NavyBright else NavyDeep,
+                    border = BorderStroke(
+                        width = if (isHome) 2.5.dp else 1.6.dp,
+                        brush = Brush.linearGradient(colors = listOf(GoldBright, NeonPinkSoft, GoldBright))
+                    ),
+                    shadowElevation = if (isHome) 12.dp else 6.dp,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .testTag("nav_home")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Home,
-                        contentDescription = homeLabel,
-                        tint = if (isHome) Color.White else Color(0xFFD6E4FF),
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        text = homeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isHome) GoldBright else Color(0xFFD6E4FF),
-                        maxLines = 1
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = homeLabel,
+                            tint = if (isHome) Color.White else Color(0xFFD6E4FF),
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = homeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isHome) GoldBright else Color(0xFFD6E4FF),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -1785,6 +2226,21 @@ private fun BottomNavSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 24.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "nav_slot_indicator"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "nav_slot_scale"
+    )
+    val iconLiftY by animateFloatAsState(
+        targetValue = if (selected) -3f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "nav_slot_lift"
+    )
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
@@ -1798,7 +2254,13 @@ private fun BottomNavSlot(
             imageVector = icon,
             contentDescription = label,
             tint = if (selected) GoldBright else Color(0xFFDCEBFF),
-            modifier = Modifier.size(21.dp)
+            modifier = Modifier
+                .size(21.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                    translationY = iconLiftY
+                }
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -1809,6 +2271,16 @@ private fun BottomNavSlot(
             color = if (selected) GoldBright else Color(0xFFDCEBFF),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(indicatorWidth)
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(colors = listOf(NeonPink, GoldBright, NeonPinkSoft))
+                )
         )
     }
 }

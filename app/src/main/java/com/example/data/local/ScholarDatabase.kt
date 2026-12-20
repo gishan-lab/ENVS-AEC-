@@ -8,6 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Database(
@@ -37,9 +38,17 @@ import kotlinx.coroutines.launch
         StudentCertificateEntity::class,
         ExamSessionEntity::class,
         CertificateSettingsEntity::class,
-        OtpChallengeEntity::class
+        OtpChallengeEntity::class,
+        ProfileChangeRequestEntity::class,
+        ProfileChangeLogEntity::class,
+        UnassignedPdfEntity::class,
+        RegistrationNotificationEntity::class,
+        StateEntity::class,
+        CollegeEntity::class,
+        AcademicSessionEntity::class,
+        InstitutionSuggestionEntity::class
     ],
-    version = 6,
+    version = 9,
     exportSchema = false
 )
 abstract class ScholarDatabase : RoomDatabase() {
@@ -267,6 +276,195 @@ abstract class ScholarDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `subjectName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `subjectCode` TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `profile_change_requests` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `studentName` TEXT NOT NULL,
+                        `currentStudentId` TEXT NOT NULL,
+                        `requestedStudentId` TEXT NOT NULL,
+                        `currentSubjectName` TEXT NOT NULL,
+                        `requestedSubjectName` TEXT NOT NULL,
+                        `currentSubjectCode` TEXT NOT NULL,
+                        `requestedSubjectCode` TEXT NOT NULL,
+                        `currentCourseId` TEXT NOT NULL,
+                        `requestedCourseId` TEXT NOT NULL,
+                        `currentUniversityId` TEXT NOT NULL,
+                        `requestedUniversityId` TEXT NOT NULL,
+                        `currentSemesterId` TEXT NOT NULL,
+                        `requestedSemesterId` TEXT NOT NULL,
+                        `reason` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `adminNote` TEXT NOT NULL,
+                        `reviewedByAdminId` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `reviewedAt` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `profile_change_logs` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `actorId` TEXT NOT NULL,
+                        `changedField` TEXT NOT NULL,
+                        `oldValue` TEXT NOT NULL,
+                        `newValue` TEXT NOT NULL,
+                        `verificationType` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `unassigned_pdfs` (
+                        `id` TEXT NOT NULL,
+                        `fileName` TEXT NOT NULL,
+                        `displayTitle` TEXT NOT NULL,
+                        `localPath` TEXT NOT NULL,
+                        `pageCount` INTEGER NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `assignedCourseId` TEXT NOT NULL,
+                        `assignedSemesterId` TEXT NOT NULL,
+                        `assignedSubjectId` TEXT NOT NULL,
+                        `assignedChapterId` TEXT NOT NULL,
+                        `uploadedByUserId` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `registration_notifications` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `studentName` TEXT NOT NULL,
+                        `studentId` TEXT NOT NULL,
+                        `mobileNumber` TEXT NOT NULL,
+                        `courseName` TEXT NOT NULL,
+                        `semesterTitle` TEXT NOT NULL,
+                        `recipientEmail` TEXT NOT NULL,
+                        `emailStatus` TEXT NOT NULL,
+                        `statusMessage` TEXT NOT NULL,
+                        `attemptCount` INTEGER NOT NULL,
+                        `registeredAt` INTEGER NOT NULL,
+                        `lastAttemptAt` INTEGER,
+                        `sentAt` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `stateId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `collegeId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `academicSessionId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `selectedSubjectIdsJson` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `institutionStatus` TEXT NOT NULL DEFAULT 'VERIFIED'")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `customInstitutionNote` TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL("ALTER TABLE `courses` ADD COLUMN `level` TEXT NOT NULL DEFAULT 'UG'")
+
+                db.execSQL("ALTER TABLE `universities` ADD COLUMN `stateId` TEXT NOT NULL DEFAULT 'state_wb'")
+                db.execSQL("ALTER TABLE `universities` ADD COLUMN `isVerified` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `universities` ADD COLUMN `supportedCourseIdsCsv` TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL("ALTER TABLE `study_materials` ADD COLUMN `universityId` TEXT NOT NULL DEFAULT 'ALL'")
+                db.execSQL("ALTER TABLE `study_materials` ADD COLUMN `collegeId` TEXT NOT NULL DEFAULT 'ALL'")
+
+                db.execSQL("ALTER TABLE `mock_tests` ADD COLUMN `universityId` TEXT NOT NULL DEFAULT 'ALL'")
+                db.execSQL("ALTER TABLE `mock_tests` ADD COLUMN `collegeId` TEXT NOT NULL DEFAULT 'ALL'")
+
+                db.execSQL("ALTER TABLE `previous_year_papers` ADD COLUMN `universityId` TEXT NOT NULL DEFAULT 'ALL'")
+                db.execSQL("ALTER TABLE `previous_year_papers` ADD COLUMN `collegeId` TEXT NOT NULL DEFAULT 'ALL'")
+
+                db.execSQL("ALTER TABLE `college_notices` ADD COLUMN `universityId` TEXT NOT NULL DEFAULT 'ALL'")
+                db.execSQL("ALTER TABLE `college_notices` ADD COLUMN `collegeId` TEXT NOT NULL DEFAULT 'ALL'")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `states` (
+                        `id` TEXT NOT NULL,
+                        `code` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `colleges` (
+                        `id` TEXT NOT NULL,
+                        `universityId` TEXT NOT NULL,
+                        `stateId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `shortCode` TEXT NOT NULL,
+                        `city` TEXT NOT NULL,
+                        `supportedCourseIdsCsv` TEXT NOT NULL,
+                        `isVerified` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `academic_sessions` (
+                        `id` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `institution_suggestions` (
+                        `id` TEXT NOT NULL,
+                        `suggestedByUserId` TEXT NOT NULL,
+                        `suggestedByName` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `stateId` TEXT NOT NULL,
+                        `stateName` TEXT NOT NULL,
+                        `parentUniversityId` TEXT NOT NULL,
+                        `parentUniversityName` TEXT NOT NULL,
+                        `institutionName` TEXT NOT NULL,
+                        `shortCode` TEXT NOT NULL,
+                        `city` TEXT NOT NULL,
+                        `courseIdsCsv` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `adminNote` TEXT NOT NULL,
+                        `correctedName` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `reviewedAt` INTEGER,
+                        `reviewedByAdminId` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildDatabase(context: Context): ScholarDatabase {
             lateinit var db: ScholarDatabase
             db = Room.databaseBuilder(
@@ -274,7 +472,10 @@ abstract class ScholarDatabase : RoomDatabase() {
                 ScholarDatabase::class.java,
                 "scholarhub_database"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                )
                 .addCallback(object : Callback() {
                     override fun onCreate(supportDb: SupportSQLiteDatabase) {
                         super.onCreate(supportDb)
@@ -295,19 +496,10 @@ abstract class ScholarDatabase : RoomDatabase() {
         }
 
         suspend fun seedInitialCurriculum(dao: ScholarDao) {
-            val courses = listOf(
-                CourseEntity("course_ba", "BA", "Bachelor of Arts", "Humanities, Economics, Literature & Constitutional Studies", 1),
-                CourseEntity("course_bsc", "BSc", "Bachelor of Science", "Computer Science, Physics, Mathematics & Life Sciences", 2),
-                CourseEntity("course_bcom", "BCom", "Bachelor of Commerce", "Financial Accounting, Corporate Law & Business Economics", 3)
-            )
+            val courses = IndiaInstitutionSeedData.defaultCourses()
             dao.insertCourses(courses)
 
-            val universities = listOf(
-                UniversityEntity("univ_cu_ba", "course_ba", "Bankim Sardar College (University of Calcutta)", "BSC-CU", "Tangrakhali"),
-                UniversityEntity("univ_du_ba", "course_ba", "University of Delhi", "DU", "New Delhi"),
-                UniversityEntity("univ_ju_bsc", "course_bsc", "Jadavpur University", "JU", "Kolkata"),
-                UniversityEntity("univ_du_bcom", "course_bcom", "University of Delhi", "DU", "New Delhi")
-            )
+            val universities = IndiaInstitutionSeedData.defaultUniversities()
             dao.insertUniversities(universities)
 
             val semesters = listOf(
@@ -321,7 +513,7 @@ abstract class ScholarDatabase : RoomDatabase() {
             dao.insertSemesters(semesters)
 
             val subjects = listOf(
-                SubjectEntity("sub_envs_101", "sem_cu_ba_1", "ENVS / AEC", "Environmental Studies & AEC", "Ecosystems, biodiversity, natural resources, pollution control & sustainable development."),
+                SubjectEntity("sub_envs_101", "sem_cu_ba_1", "ENVS", "Environmental Studies (ENVS)", "CVAC ENVS01 • Ecosystems, biodiversity, natural resources, pollution control & sustainable development."),
                 SubjectEntity("sub_phil_101", "sem_cu_ba_1", "PHIL-101", "Philosophy", "Nature of philosophy, branches of philosophy, Indian and Western philosophical traditions."),
                 SubjectEntity("sub_econ_101", "sem_cu_ba_1", "ECON-101", "Introductory Microeconomics", "Consumer theory, demand elasticity, production & market equilibrium."),
                 SubjectEntity("sub_pol_102", "sem_cu_ba_1", "POLS-102", "Indian Constitutional Law", "Fundamental rights, directive principles & federal structure."),
@@ -483,10 +675,10 @@ abstract class ScholarDatabase : RoomDatabase() {
                 StudyMaterialEntity(
                     id = "mat_envs_1",
                     chapterId = "ch_envs_1",
-                    title = "Multidisciplinary Nature of Environmental Studies (ENVS / AEC)",
+                    title = "Multidisciplinary Nature of Environmental Studies (ENVS)",
                     type = "DETAILED_NOTES",
                     originalLanguage = "en",
-                    summary = "Core AEC foundation covering abiotic/biotic ecosystem components, ecological pyramids, trophic energy flow, and sustainable development.",
+                    summary = "Core ENVS foundation covering abiotic/biotic ecosystem components, ecological pyramids, trophic energy flow, and sustainable development.",
                     sectionsJson = """
                         [
                           {"heading":"1.1 Introduction to ENVS","subheading":"Scope & Multidisciplinary Approach","body":"Environmental Studies integrates biology, chemistry, earth sciences, economics, and public policy to understand natural ecosystems and human-environment sustainability."},
@@ -753,7 +945,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     subjectId = "sub_envs_101",
                     semesterId = "sem_cu_ba_1",
                     courseId = "course_ba",
-                    questionText = "Define Sustainable Development and explain why ENVS / AEC is multidisciplinary.",
+                    questionText = "Define Sustainable Development and explain why ENVS is multidisciplinary.",
                     answerText = "Sustainable development meets present human needs without compromising future generations. ENVS is multidisciplinary because solving environmental challenges requires biology, chemistry, economics, engineering, and ethics together.",
                     explanation = "Brundtland Commission (1987) formulated the standard definition of sustainable development.",
                     type = "SHORT",
@@ -818,7 +1010,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                 ),
                 MockTestEntity(
                     id = "test_phil_envs_ch1",
-                    title = "Philosophy & ENVS / AEC Foundation Test",
+                    title = "Philosophy & ENVS Foundation Test",
                     description = "Chapter-wise MCQ test covering Nature of Philosophy and ENVS 10% Energy Law.",
                     scope = "CHAPTER",
                     courseId = "course_ba",
@@ -849,8 +1041,16 @@ abstract class ScholarDatabase : RoomDatabase() {
         }
 
         suspend fun seedExtrasIfEmpty(dao: ScholarDao) {
+            IndiaInstitutionSeedData.seedIfMissing(dao)
             GeographyIdc1SeedData.seedIfMissing(dao)
             EnglishAec1SeedData.seedIfMissing(dao)
+            BreakBreakBreakSeedData.seedIfMissing(dao)
+            HistorySeedData.seedIfMissing(dao)
+            EducationCc1SeedData.seedIfMissing(dao)
+            PhilosophyPdfSeedData.seedIfMissing(dao)
+            PoliticalScienceSeedData.seedIfMissing(dao)
+            Bangla1stSemSeedData.seedIfMissing(dao)
+            EnvsCvac01SeedData.seedIfMissing(dao)
             if (dao.getPreviousYearPaperCount() == 0) {
                 dao.insertPreviousYearPapers(defaultPreviousYearPapers())
             }
@@ -859,6 +1059,65 @@ abstract class ScholarDatabase : RoomDatabase() {
             }
             if (dao.getCertificateSettings() == null) {
                 dao.upsertCertificateSettings(CertificateSettingsEntity())
+            }
+            separateEnvsAndAecIfNeeded(dao)
+        }
+
+        /**
+         * Idempotently separates the previously combined "ENVS / AEC" subject into pure
+         * Environmental Studies (ENVS) while keeping AEC1 (English) as its own independent subject.
+         * Leaves the official "ENVS / AEC®" platform brand name completely unchanged.
+         */
+        suspend fun separateEnvsAndAecIfNeeded(dao: ScholarDao) {
+            val subjects = dao.observeSubjects().first()
+            subjects.firstOrNull { it.id == "sub_envs_101" }?.let { envs ->
+                if (envs.code.contains("AEC", ignoreCase = true) || envs.name.contains("AEC", ignoreCase = true)) {
+                    dao.insertSubject(
+                        envs.copy(
+                            code = "ENVS",
+                            name = "Environmental Studies (ENVS)",
+                            description = "CVAC ENVS01 • Ecosystems, biodiversity, natural resources, pollution control & sustainable development."
+                        )
+                    )
+                }
+            }
+            dao.observeAllMaterials().first().firstOrNull { it.id == "mat_envs_1" }?.let { mat ->
+                val newTitle = mat.title.replace("ENVS / AEC", "ENVS")
+                val newSummary = mat.summary.replace("Core AEC foundation", "Core ENVS foundation")
+                if (newTitle != mat.title || newSummary != mat.summary) {
+                    dao.updateStudyMaterial(mat.copy(title = newTitle, summary = newSummary))
+                }
+            }
+            dao.observeAllQuestions().first().firstOrNull { it.id == "q_envs_2" }?.let { q ->
+                val newText = q.questionText.replace("ENVS / AEC", "ENVS")
+                if (newText != q.questionText) {
+                    dao.updateQuestion(q.copy(questionText = newText))
+                }
+            }
+            dao.observeAllMockTests().first().firstOrNull { it.id == "test_phil_envs_ch1" }?.let { mt ->
+                val newTitle = mt.title.replace("ENVS / AEC", "ENVS")
+                if (newTitle != mt.title) {
+                    dao.insertMockTest(mt.copy(title = newTitle))
+                }
+            }
+            dao.observePreviousYearPapers().first().forEach { paper ->
+                if (paper.subjectId == "sub_envs_101" && paper.title.contains("ENVS / AEC")) {
+                    dao.insertPreviousYearPaper(paper.copy(title = paper.title.replace("ENVS / AEC", "ENVS")))
+                }
+            }
+            dao.observeCollegeNotices().first().forEach { notice ->
+                val cleanedTitle = notice.title.replace("ENVS / AEC & Core", "ENVS, AEC & Core")
+                    .replace("ENVS / AEC", "ENVS")
+                val cleanedSummary = notice.summary.replace("ENVS AEC practical", "ENVS practical")
+                val cleanedBody = notice.body.replace("ENVS / AEC®", "__BRAND_TOKEN__")
+                    .replace("ENVS / AEC Mandatory Paper", "ENVS Mandatory Paper")
+                    .replace("ENVS / AEC and Core", "ENVS, AEC and Core")
+                    .replace("Subject Code (ENVS / AEC)", "Subject Code (ENVS)")
+                    .replace("ENVS / AEC", "ENVS")
+                    .replace("__BRAND_TOKEN__", "ENVS / AEC®")
+                if (cleanedTitle != notice.title || cleanedSummary != notice.summary || cleanedBody != notice.body) {
+                    dao.insertCollegeNotice(notice.copy(title = cleanedTitle, summary = cleanedSummary, body = cleanedBody))
+                }
             }
         }
 
@@ -869,7 +1128,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                 semesterId = "sem_cu_ba_1",
                 subjectId = "sub_envs_101",
                 year = 2025,
-                title = "ENVS / AEC Semester-1 Annual Paper (2025)",
+                title = "ENVS Semester-1 Annual Paper (2025)",
                 examType = "SEMESTER_EXAM",
                 language = "en",
                 durationLabel = "2 Hours",
@@ -906,7 +1165,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                 semesterId = "sem_cu_ba_1",
                 subjectId = "sub_envs_101",
                 year = 2024,
-                title = "পরিবেশ বিদ্যা (ENVS / AEC) সেমিস্টার-১ প্রশ্নপত্র (২০২৪)",
+                title = "পরিবেশ বিদ্যা (ENVS) সেমিস্টার-১ প্রশ্নপত্র (২০২৪)",
                 examType = "SEMESTER_EXAM",
                 language = "bn",
                 durationLabel = "২ ঘণ্টা",
@@ -993,7 +1252,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                 semesterId = "sem_cu_ba_1",
                 subjectId = "sub_envs_101",
                 year = 2023,
-                title = "पर्यावरण अध्ययन (ENVS / AEC) मॉडल प्रश्नपत्र (२०२३)",
+                title = "पर्यावरण अध्ययन (ENVS) मॉडल प्रश्नपत्र (२०२३)",
                 examType = "MODEL_PAPER",
                 language = "hi",
                 durationLabel = "2 घंटे",
@@ -1047,14 +1306,15 @@ abstract class ScholarDatabase : RoomDatabase() {
             return listOf(
                 CollegeNoticeEntity(
                     id = "notice_exam_routine_sem1",
-                    title = "Semester-I ENVS / AEC & Core Examination Routine Published",
+                    title = "Semester-I ENVS, AEC & Core Examination Routine Published",
                     category = "EXAM_ROUTINE",
-                    summary = "Theory and Internal Assessment schedule for BA, BSc, and BCom 1st Semester students at Bankim Sardar College.",
+                    summary = "Theory and Internal Assessment schedule for BA, BSc, and BCom 1st Semester students across colleges & universities.",
                     body = """
                         Attention 1st Semester Students (BA / BSc / BCom):
 
-                        The University of Calcutta Semester-I ENVS / AEC and Core subject examinations will be conducted according to the following schedule:
-                        • ENVS / AEC Mandatory Paper: Monday, 11:00 AM – 1:00 PM (Main Building Halls 1–4)
+                        The University of Calcutta Semester-I ENVS, AEC and Core subject examinations will be conducted according to the following schedule:
+                        • ENVS Mandatory Paper: Monday, 11:00 AM – 1:00 PM (Main Building Halls 1–4)
+                        • AEC (English) Paper: Tuesday, 11:00 AM – 1:00 PM (Main Building Halls 1–4)
                         • Philosophy (PHIL-101): Wednesday, 10:00 AM – 1:00 PM
                         • Introductory Microeconomics (ECON-101): Friday, 10:00 AM – 1:00 PM
                         • Indian Constitutional Law (POLS-102): Monday (Next Week), 10:00 AM – 1:00 PM
@@ -1064,7 +1324,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     courseId = "ALL",
                     semesterId = "sem_cu_ba_1",
                     isPinned = true,
-                    publishedBy = "Examination Cell • Bankim Sardar College",
+                    publishedBy = "Examination Cell • ENVS / AEC®",
                     publishedAt = now - dayMs
                 ),
                 CollegeNoticeEntity(
@@ -1075,24 +1335,24 @@ abstract class ScholarDatabase : RoomDatabase() {
                     body = """
                         It is hereby notified for all students, faculty, and staff members that regular classes will remain closed on scheduled public and institutional holidays.
 
-                        During the holiday break, students are encouraged to complete pending ENVS / AEC chapters, listen to Audio Learning summaries, and practice Mock Tests to earn Semester Readiness Certificates.
+                        During the holiday break, students are encouraged to complete pending ENVS & AEC chapters, listen to Audio Learning summaries, and practice Mock Tests to earn Semester Readiness Certificates.
                     """.trimIndent(),
                     courseId = "ALL",
                     semesterId = "ALL",
                     isPinned = false,
-                    publishedBy = "Principal's Office • Bankim Sardar College",
+                    publishedBy = "Academic Desk • ENVS / AEC®",
                     publishedAt = now - 2 * dayMs
                 ),
                 CollegeNoticeEntity(
                     id = "notice_aec_project_pdf",
                     title = "PDF Guidelines: ENVS Field Visit Report & Project Submission",
                     category = "PDF_NOTICE",
-                    summary = "Mandatory formatting instructions, biodiversity field logbook template, and submission deadline for ENVS AEC practical evaluation.",
+                    summary = "Mandatory formatting instructions, biodiversity field logbook template, and submission deadline for ENVS practical evaluation.",
                     body = """
-                        All 1st Semester students appearing in ENVS / AEC must prepare a brief local biodiversity or waste-management observation report (5–8 pages).
+                        All 1st Semester students appearing in ENVS must prepare a brief local biodiversity or waste-management observation report (5–8 pages).
 
                         Key Requirements:
-                        1. Cover Page with College Name, Roll Number, Registration Number, and Subject Code (ENVS / AEC).
+                        1. Cover Page with College Name, Roll Number, Registration Number, and Subject Code (ENVS).
                         2. Field Observation Summary covering local flora, water conservation, or sustainable campus practices.
                         3. Submit PDF or handwritten logbook to the Department Office before the end of the month.
 
@@ -1112,7 +1372,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     body = """
                         Students are informed that Central Library card verification for 1st and 2nd Semester batches is open on weekdays between 11:30 AM and 3:30 PM.
 
-                        Additionally, students scoring 50% or higher on ENVS / AEC Mock Tests or completing subject chapters automatically unlock verifiable Merit Certificates in the Achievements & Certificates section.
+                        Additionally, students scoring 50% or higher on ENVS or AEC Mock Tests or completing subject chapters automatically unlock verifiable Merit Certificates in the Achievements & Certificates section.
                     """.trimIndent(),
                     courseId = "ALL",
                     semesterId = "ALL",

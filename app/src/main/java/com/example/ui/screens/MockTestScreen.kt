@@ -85,16 +85,17 @@ fun MockTestScreen(
     fun resolveQuestionsForTest(test: MockTestEntity): List<QuestionEntity> {
         val qIds = try {
             val arr = JSONArray(test.questionIdsJson)
-            (0 until arr.length()).map { arr.getString(it) }
+            (0 until arr.length()).map { arr.getString(it) }.toSet()
         } catch (_: Exception) {
-            emptyList()
+            emptySet()
         }
-        val matched = catalog.approvedQuestions.filter { it.id in qIds }
+        val mcqPool = catalog.approvedQuestions.filter { it.type == "MCQ" }
+        val matched = mcqPool.filter { it.id in qIds }
         return matched.ifEmpty {
-            catalog.approvedQuestions.filter {
-                it.type == "MCQ" && (test.subjectId.isBlank() || it.subjectId == test.subjectId)
+            mcqPool.filter {
+                test.subjectId.isBlank() || it.subjectId == test.subjectId
             }.ifEmpty {
-                catalog.approvedQuestions.filter { it.type == "MCQ" }.take(5)
+                mcqPool.take(5)
             }
         }
     }

@@ -39,6 +39,8 @@ import java.util.*
 
 private enum class AdminSection(val title: String) {
     OVERVIEW("Overview"),
+    INSTITUTIONS("Institutions"),
+    REG_NOTIFICATIONS("Reg. Alerts"),
     HIERARCHY("Hierarchy"),
     CONTENT_STUDIO("PDF & AI"),
     APPROVAL_QUEUE("Approvals"),
@@ -72,7 +74,20 @@ fun AdminDashboardScreen(
     val certSettings by viewModel.certificateSettings.collectAsState()
     var activeSection by remember { mutableStateOf(AdminSection.OVERVIEW) }
     val pendingUploadCount = adminState.publicUploadRequests.count { it.approvalStatus == "PENDING" }
-    val totalPending = adminState.pendingMaterials.size + adminState.pendingQuestions.size + pendingUploadCount
+    val pendingProfileCount = adminState.profileChangeRequests.count { it.status == "PENDING" }
+    val unassignedPdfCount = adminState.unassignedPdfs.count { it.status == "UNASSIGNED" }
+    val failedRegEmailCount = adminState.registrationNotifications.count {
+        it.emailStatus == com.example.network.RegistrationEmailConstants.STATUS_FAILED
+    }
+    val pendingInstitutionCount = adminState.institutionSuggestions.count {
+        it.status == "PENDING_VERIFICATION"
+    }
+    val totalPending = adminState.pendingMaterials.size +
+        adminState.pendingQuestions.size +
+        pendingUploadCount +
+        pendingProfileCount +
+        unassignedPdfCount +
+        pendingInstitutionCount
 
     Scaffold(
         topBar = {
@@ -133,9 +148,12 @@ fun AdminDashboardScreen(
         ) {
             ScrollableTabRow(selectedTabIndex = activeSection.ordinal, edgePadding = 12.dp) {
                 AdminSection.entries.forEach { section ->
-                    val label = if (section == AdminSection.APPROVAL_QUEUE && totalPending > 0) {
-                        "${section.title} ($totalPending)"
-                    } else section.title
+                    val label = when {
+                        section == AdminSection.INSTITUTIONS && pendingInstitutionCount > 0 -> "${section.title} ($pendingInstitutionCount)"
+                        section == AdminSection.APPROVAL_QUEUE && totalPending > 0 -> "${section.title} ($totalPending)"
+                        section == AdminSection.REG_NOTIFICATIONS && failedRegEmailCount > 0 -> "${section.title} ($failedRegEmailCount)"
+                        else -> section.title
+                    }
                     Tab(
                         selected = activeSection == section,
                         onClick = { activeSection = section },
@@ -155,9 +173,24 @@ fun AdminDashboardScreen(
                     viewModel = viewModel,
                     onNavigateSection = { activeSection = it }
                 )
+                AdminSection.INSTITUTIONS -> AdminInstitutionsTab(
+                    catalog = catalog,
+                    adminState = adminState,
+                    viewModel = viewModel
+                )
+                AdminSection.REG_NOTIFICATIONS -> AdminRegistrationNotificationsTab(
+                    adminState = adminState,
+                    viewModel = viewModel,
+                    isBusy = isBusy
+                )
                 AdminSection.HIERARCHY -> AdminHierarchyTab(catalog, viewModel)
-                AdminSection.CONTENT_STUDIO -> AdminContentStudioTab(catalog, viewModel, isBusy)
-                AdminSection.APPROVAL_QUEUE -> AdminApprovalQueueTab(adminState, viewModel)
+                AdminSection.CONTENT_STUDIO -> AdminContentStudioTab(catalog, adminState, viewModel, isBusy)
+                AdminSection.APPROVAL_QUEUE -> AdminApprovalQueueTab(
+                    catalog = catalog,
+                    adminState = adminState,
+                    viewModel = viewModel,
+                    onOpenContentStudio = { activeSection = AdminSection.CONTENT_STUDIO }
+                )
                 AdminSection.NOTICES_PYQS -> AdminNoticesPyqTab(catalog, viewModel)
                 AdminSection.CERTIFICATES -> AdminCertificatesTab(catalog, adminState, branding, certSettings, viewModel)
                 AdminSection.USERS_TESTS -> AdminUsersAndTestsTab(catalog, adminState, viewModel)
@@ -261,6 +294,52 @@ private fun AdminOverviewTab(
             }
         }
 
+        // Registration Notifications Quick Summary Card
+        item {
+            val regLogs = adminState.registrationNotifications
+            val failedReg = regLogs.count { it.emailStatus == com.example.network.RegistrationEmailConstants.STATUS_FAILED }
+            val sentReg = regLogs.count { it.emailStatus == com.example.network.RegistrationEmailConstants.STATUS_SENT }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateSection(AdminSection.REG_NOTIFICATIONS) }
+                    .testTag("admin_reg_notifications_overview_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.MarkEmailUnread,
+                            contentDescription = null,
+                            tint = if (failedReg > 0) Color(0xFFC62828) else Color(0xFF0A2E73)
+                        )
+                        Column {
+                            Text(
+                                "Registration Notifications",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Total: ${studentUsers.size} • Sent: $sentReg • Failed: $failedReg",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (failedReg > 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        "Open Alerts →",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
         // Creator Profile Edit Card (Screen 9)
         item {
             Card(
@@ -319,7 +398,7 @@ private fun AdminOverviewTab(
                                 color = Color.White
                             )
                             Text(
-                                "Bankim Sardar College",
+                                BrandConstants.ALL_COLLEGE_TITLE,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFF7C331)
                             )
@@ -557,10 +636,26 @@ private fun AdminHierarchyTab(catalog: AcademicCatalogState, viewModel: ScholarV
 }
 
 @Composable
-private fun AdminApprovalQueueTab(adminState: AdminDashboardState, viewModel: ScholarViewModel) {
+private fun AdminApprovalQueueTab(
+    catalog: AcademicCatalogState,
+    adminState: AdminDashboardState,
+    viewModel: ScholarViewModel,
+    onOpenContentStudio: () -> Unit
+) {
     val strings = LocalAppStrings.current
     var previewPdfPair by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pendingUploads = adminState.publicUploadRequests.filter { it.approvalStatus == "PENDING" }
+    val pendingProfileRequests = adminState.profileChangeRequests.filter { it.status == "PENDING" }
+    val unassignedPdfs = adminState.unassignedPdfs.filter { it.status == "UNASSIGNED" }
+
+    fun resolveAcademicLabel(fieldName: String, rawValue: String): String {
+        if (rawValue.isBlank()) return "Not set"
+        return when (fieldName) {
+            "courseId" -> catalog.courses.find { it.id == rawValue }?.let { "${it.code} (${it.name})" } ?: rawValue
+            "semesterId" -> catalog.semesters.find { it.id == rawValue }?.title ?: rawValue
+            else -> rawValue
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -573,8 +668,135 @@ private fun AdminApprovalQueueTab(adminState: AdminDashboardState, viewModel: Sc
             FirebaseAiNoticeBanner(noticeText = viewModel.aiRepository.statusNotice)
         }
 
-        if (adminState.pendingMaterials.isEmpty() && adminState.pendingQuestions.isEmpty() && pendingUploads.isEmpty()) {
-            item { EmptyIllustrationCard("No pending AI drafts or student public upload requests right now.") }
+        if (unassignedPdfs.isNotEmpty()) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${unassignedPdfs.size} Unassigned PDF(s) Need Placement",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFE65100)
+                            )
+                            TextButton(onClick = onOpenContentStudio) {
+                                Text("Assign in PDF & AI →")
+                            }
+                        }
+                        unassignedPdfs.forEach { pdf ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFFD32F2F), modifier = Modifier.size(18.dp))
+                                Text(pdf.fileName, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { previewPdfPair = pdf.localPath to pdf.fileName }) {
+                                    Text("Preview")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (
+            adminState.pendingMaterials.isEmpty() &&
+            adminState.pendingQuestions.isEmpty() &&
+            pendingUploads.isEmpty() &&
+            pendingProfileRequests.isEmpty() &&
+            unassignedPdfs.isEmpty()
+        ) {
+            item { EmptyIllustrationCard("No pending profile verifications, AI drafts, or upload requests right now.") }
+        }
+
+        if (pendingProfileRequests.isNotEmpty()) {
+            item {
+                Text(
+                    "Student Profile Verification Requests (${pendingProfileRequests.size})",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        items(pendingProfileRequests, key = { it.id }) { req ->
+            var adminNote by remember(req.id) { mutableStateOf("") }
+            val diffLines = buildList {
+                if (req.requestedStudentId != req.currentStudentId) {
+                    add("Student ID: ${req.currentStudentId.ifBlank { "Unset" }} → ${req.requestedStudentId}")
+                }
+                if (req.requestedSubjectCode != req.currentSubjectCode) {
+                    add("Subject Code: ${req.currentSubjectCode.ifBlank { "Unset" }} → ${req.requestedSubjectCode}")
+                }
+                if (req.requestedCourseId != req.currentCourseId) {
+                    add("Course: ${resolveAcademicLabel("courseId", req.currentCourseId)} → ${resolveAcademicLabel("courseId", req.requestedCourseId)}")
+                }
+                if (req.requestedSemesterId != req.currentSemesterId) {
+                    add("Semester: ${resolveAcademicLabel("semesterId", req.currentSemesterId)} → ${resolveAcademicLabel("semesterId", req.requestedSemesterId)}")
+                }
+                if (req.requestedSubjectName.isNotBlank() && req.requestedSubjectName != req.currentSubjectName) {
+                    add("Subject: ${req.currentSubjectName.ifBlank { "Unset" }} → ${req.requestedSubjectName}")
+                }
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${req.studentName} (${req.currentStudentId})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(color = Color(0xFFFFF3E0), shape = MaterialTheme.shapes.small) {
+                            Text(
+                                "Verification Required",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFE65100),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    diffLines.forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (req.reason.isNotBlank()) {
+                        Text("Student Reason: ${req.reason}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedTextField(
+                        value = adminNote,
+                        onValueChange = { adminNote = it },
+                        label = { Text("Super Admin Verification Note") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { viewModel.adminReviewProfileChangeRequest(req.id, false, adminNote) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f).testTag("reject_profile_req_${req.id}")
+                        ) { Text(strings.reject) }
+                        Button(
+                            onClick = { viewModel.adminReviewProfileChangeRequest(req.id, true, adminNote) },
+                            modifier = Modifier.weight(1f).testTag("approve_profile_req_${req.id}")
+                        ) { Text(strings.approve) }
+                    }
+                }
+            }
         }
 
         items(adminState.pendingMaterials, key = { it.id }) { mat ->
@@ -643,6 +865,50 @@ private fun AdminApprovalQueueTab(adminState: AdminDashboardState, viewModel: Sc
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { viewModel.adminReviewStudentUpload(upl, false, feedback) }, modifier = Modifier.weight(1f)) { Text(strings.reject) }
                         Button(onClick = { viewModel.adminReviewStudentUpload(upl, true, feedback) }, modifier = Modifier.weight(1f)) { Text(strings.approve) }
+                    }
+                }
+            }
+        }
+
+        if (adminState.profileChangeLogs.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Recent Profile Change Audit Logs",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(adminState.profileChangeLogs.take(15), key = { it.id }) { log ->
+                val studentLabel = adminState.allUsers.find { it.id == log.userId }?.fullName ?: log.userId
+                val actorLabel = if (log.actorId == log.userId) "Student" else "Super Admin"
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                "$studentLabel • ${log.changedField}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date(log.createdAt)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            "${log.oldValue} → ${log.newValue}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "Verification: ${log.verificationType} • By $actorLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }

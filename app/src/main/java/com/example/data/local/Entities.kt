@@ -29,7 +29,15 @@ data class UserEntity(
     val lastLoginDate: Long = createdAt,
     val accountStatus: String = "ACTIVE", // ACTIVE, INACTIVE, SUSPENDED
     val activeSessionHash: String = "",
-    val sessionExpiresAt: Long = 0L
+    val sessionExpiresAt: Long = 0L,
+    val subjectName: String = "",
+    val subjectCode: String = "",
+    val stateId: String = "",
+    val collegeId: String = "",
+    val academicSessionId: String = "",
+    val selectedSubjectIdsJson: String = "[]",
+    val institutionStatus: String = "VERIFIED", // VERIFIED, PENDING_VERIFICATION
+    val customInstitutionNote: String = ""
 )
 
 @Entity(tableName = "otp_challenges")
@@ -51,7 +59,8 @@ data class CourseEntity(
     val code: String,
     val name: String,
     val description: String,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val level: String = "UG" // UG, PG
 )
 
 @Entity(tableName = "universities")
@@ -60,7 +69,10 @@ data class UniversityEntity(
     val courseId: String,
     val name: String,
     val shortCode: String,
-    val city: String
+    val city: String,
+    val stateId: String = "state_wb",
+    val isVerified: Boolean = true,
+    val supportedCourseIdsCsv: String = ""
 )
 
 @Entity(tableName = "semesters")
@@ -116,7 +128,9 @@ data class StudyMaterialEntity(
     val sourcePdfPath: String? = null,
     val sourcePdfName: String? = null,
     val createdByUserId: String = "system",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val universityId: String = "ALL",
+    val collegeId: String = "ALL"
 )
 
 @Entity(tableName = "questions")
@@ -225,7 +239,9 @@ data class MockTestEntity(
     val questionIdsJson: String, // JSON array of questionIds
     val isPublished: Boolean = true,
     val createdByUserId: String = "system",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val universityId: String = "ALL",
+    val collegeId: String = "ALL"
 )
 
 @Entity(tableName = "mock_test_attempts")
@@ -293,7 +309,7 @@ data class CreatorProfileEntity(
     val name: String = "Rahul Gazi",
     val roleTitle: String = "App Creator & Developer",
     val quote: String = "Education is the key to a better future.",
-    val aboutText: String = "ENVS / AEC® is a smart learning platform for Bankim Sardar College students. Study, practice and achieve your goals with ease.",
+    val aboutText: String = "ENVS / AEC® is an independently managed All-College & University smart learning platform helping students across recognized institutions study, practice, and achieve their academic goals.",
     val missionTitle: String = "Our Mission",
     val missionSubtitle: String = "Quality Education for All",
     val instructionsText: String = "1. Select your Course, University, Semester, and Subject in the Study Library.\n2. Switch between Bengali, English, and Hindi anytime from Profile or Home.\n3. Take chapter, subject, and semester Mock Tests to track your progress in My History.",
@@ -322,7 +338,9 @@ data class PreviousYearPaperEntity(
     val pdfPath: String? = null,
     val pdfFileName: String? = null,
     val createdByUserId: String = "system",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val universityId: String = "ALL",
+    val collegeId: String = "ALL"
 )
 
 @Entity(tableName = "college_notices")
@@ -337,8 +355,10 @@ data class CollegeNoticeEntity(
     val pdfPath: String? = null,
     val pdfFileName: String? = null,
     val isPinned: Boolean = false,
-    val publishedBy: String = "College Admin",
-    val publishedAt: Long = System.currentTimeMillis()
+    val publishedBy: String = "Platform Admin",
+    val publishedAt: Long = System.currentTimeMillis(),
+    val universityId: String = "ALL",
+    val collegeId: String = "ALL"
 )
 
 @Entity(tableName = "student_achievements")
@@ -402,3 +422,127 @@ data class CertificateSettingsEntity(
     val updatedByAdminId: String = "system",
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "profile_change_requests")
+data class ProfileChangeRequestEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val studentName: String,
+    val currentStudentId: String,
+    val requestedStudentId: String,
+    val currentSubjectName: String = "",
+    val requestedSubjectName: String = "",
+    val currentSubjectCode: String = "",
+    val requestedSubjectCode: String = "",
+    val currentCourseId: String,
+    val requestedCourseId: String,
+    val currentUniversityId: String,
+    val requestedUniversityId: String,
+    val currentSemesterId: String,
+    val requestedSemesterId: String,
+    val reason: String = "",
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val adminNote: String = "",
+    val reviewedByAdminId: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val reviewedAt: Long? = null
+)
+
+@Entity(tableName = "profile_change_logs")
+data class ProfileChangeLogEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val actorId: String,
+    val changedField: String,
+    val oldValue: String,
+    val newValue: String,
+    val verificationType: String, // IMMEDIATE, OTP_VERIFIED, ADMIN_REQUESTED, ADMIN_APPROVED, ADMIN_REJECTED
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "unassigned_pdfs")
+data class UnassignedPdfEntity(
+    @PrimaryKey val id: String,
+    val fileName: String,
+    val displayTitle: String,
+    val localPath: String,
+    val pageCount: Int = 0,
+    val note: String = "",
+    val status: String = "UNASSIGNED", // UNASSIGNED, ASSIGNED, DISMISSED
+    val assignedCourseId: String = "",
+    val assignedSemesterId: String = "",
+    val assignedSubjectId: String = "",
+    val assignedChapterId: String = "",
+    val uploadedByUserId: String = "system",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "registration_notifications")
+data class RegistrationNotificationEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val studentName: String,
+    val studentId: String,
+    val mobileNumber: String,
+    val courseName: String = "",
+    val semesterTitle: String = "",
+    val recipientEmail: String = "rahulgazi844@gmail.com",
+    val emailStatus: String = "PENDING", // PENDING, SENT, FAILED
+    val statusMessage: String = "",
+    val attemptCount: Int = 0,
+    val registeredAt: Long = System.currentTimeMillis(),
+    val lastAttemptAt: Long? = null,
+    val sentAt: Long? = null
+)
+
+@Entity(tableName = "states")
+data class StateEntity(
+    @PrimaryKey val id: String,
+    val code: String,
+    val name: String,
+    val orderIndex: Int = 0
+)
+
+@Entity(tableName = "colleges")
+data class CollegeEntity(
+    @PrimaryKey val id: String,
+    val universityId: String,
+    val stateId: String,
+    val name: String,
+    val shortCode: String,
+    val city: String,
+    val supportedCourseIdsCsv: String = "",
+    val isVerified: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "academic_sessions")
+data class AcademicSessionEntity(
+    @PrimaryKey val id: String,
+    val label: String,
+    val isActive: Boolean = true,
+    val orderIndex: Int = 0
+)
+
+@Entity(tableName = "institution_suggestions")
+data class InstitutionSuggestionEntity(
+    @PrimaryKey val id: String,
+    val suggestedByUserId: String,
+    val suggestedByName: String,
+    val type: String, // UNIVERSITY, COLLEGE
+    val stateId: String,
+    val stateName: String,
+    val parentUniversityId: String = "",
+    val parentUniversityName: String = "",
+    val institutionName: String,
+    val shortCode: String = "",
+    val city: String = "",
+    val courseIdsCsv: String = "",
+    val status: String = "PENDING_VERIFICATION", // PENDING_VERIFICATION, APPROVED, REJECTED
+    val adminNote: String = "",
+    val correctedName: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val reviewedAt: Long? = null,
+    val reviewedByAdminId: String? = null
+)
+

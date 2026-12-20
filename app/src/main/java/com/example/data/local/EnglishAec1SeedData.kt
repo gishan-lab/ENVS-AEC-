@@ -1,5 +1,7 @@
 package com.example.data.local
 
+import kotlinx.coroutines.flow.first
+
 /**
  * Complete structured curriculum for "AEC1 (English)"
  * organized from AEC1_Study_Pack_MCQ_SAQ.pdf into:
@@ -29,35 +31,40 @@ object EnglishAec1SeedData {
             subjectId = SUBJECT_ID,
             number = 1,
             title = "Afterwards — Thomas Hardy",
-            overview = "Lyric poem (5 quatrains) from Moments of Vision and Miscellaneous Verses (1917). Themes: mortality, legacy, and quiet observation of nature. Includes full cleaned text, 20-term restored glossary, 10 MCQs & 6 SAQs."
+            overview = "Lyric poem (5 quatrains) from Moments of Vision and Miscellaneous Verses (1917). Themes: mortality, legacy, and quiet observation of nature. Includes full cleaned text, 20-term restored glossary, 10 MCQs & 6 SAQs.",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_aec1_2",
             subjectId = SUBJECT_ID,
             number = 2,
             title = "Where the Mind is Without Fear — Rabindranath Tagore",
-            overview = "Prose poem / free verse (Gitanjali No. 35, 1912; Bengali original in Naibedya, 1901). Themes: fearless thought, rationalism, moral & national awakening. Includes cleaned text, clause structure, 10 MCQs & 6 SAQs."
+            overview = "Prose poem / free verse (Gitanjali No. 35, 1912; Bengali original in Naibedya, 1901). Themes: fearless thought, rationalism, moral & national awakening. Includes cleaned text, clause structure, 10 MCQs & 6 SAQs.",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_aec1_3",
             subjectId = SUBJECT_ID,
             number = 3,
             title = "The Child — Munshi Premchand",
-            overview = "Short story translated from Hindi \"Balak\". Themes: unconditional love, social prejudice vs. moral courage. Includes complete study digest, character contrast, 10 MCQs & 6 SAQs."
+            overview = "Short story translated from Hindi \"Balak\". Themes: unconditional love, social prejudice vs. moral courage. Includes complete study digest, character contrast, 10 MCQs & 6 SAQs.",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_aec1_4",
             subjectId = SUBJECT_ID,
             number = 4,
             title = "I Have a Dream — Martin Luther King Jr.",
-            overview = "Public speech delivered on August 28, 1963 during the March on Washington for Jobs and Freedom. Themes: racial justice, nonviolent \"soul force\", brotherhood. Includes digest, metaphor guide, 10 MCQs & 6 SAQs."
+            overview = "Public speech delivered on August 28, 1963 during the March on Washington for Jobs and Freedom. Themes: racial justice, nonviolent \"soul force\", brotherhood. Includes digest, metaphor guide, 10 MCQs & 6 SAQs.",
+            sourcePdfName = PDF_DISPLAY_NAME
         ),
         ChapterEntity(
             id = "ch_aec1_5",
             subjectId = SUBJECT_ID,
             number = 5,
             title = "Out of Business — R.K. Narayan",
-            overview = "Short story from An Astrologer's Day and Other Stories (1947). Themes: economic fragility, false hope of gambling (The Captain), and resilience. Includes digest, timeline, 10 MCQs & 6 SAQs."
+            overview = "Short story from An Astrologer's Day and Other Stories (1947). Themes: economic fragility, false hope of gambling (The Captain), and resilience. Includes digest, timeline, 10 MCQs & 6 SAQs.",
+            sourcePdfName = PDF_DISPLAY_NAME
         )
     )
 
@@ -109,7 +116,7 @@ object EnglishAec1SeedData {
         StudyMaterialEntity(
             id = "mat_aec1_2",
             chapterId = "ch_aec1_2",
-            title = "1.2 Where the Mind is Without Fear — Rabindranath Tagore",
+            title = "1.2 Where the Mind is Without Fear — Rabindranath Tagore (Cleaned Text)",
             type = "DETAILED_NOTES",
             originalLanguage = "en",
             summary = "Prose poem / free verse (Gitanjali No. 35, 1912; Bengali original \"Chitto Jetha Bhoyshunyo\" in Naibedya, 1901) praying for an intellectually, morally, and spiritually awakened India.",
@@ -150,7 +157,7 @@ object EnglishAec1SeedData {
         StudyMaterialEntity(
             id = "mat_aec1_3",
             chapterId = "ch_aec1_3",
-            title = "1.3 The Child — Munshi Premchand (Study Digest)",
+            title = "1.3 The Child — Munshi Premchand (Modified Study Digest)",
             type = "DETAILED_NOTES",
             originalLanguage = "en",
             summary = "Translated from Premchand's Hindi story \"Balak\", exposing the hypocrisy of \"middle-class morality\" through an illiterate Brahmin servant Gangu's unconditional love for Gomti Devi and her newborn child.",
@@ -191,7 +198,7 @@ object EnglishAec1SeedData {
         StudyMaterialEntity(
             id = "mat_aec1_4",
             chapterId = "ch_aec1_4",
-            title = "1.4 I Have a Dream — Martin Luther King Jr. (Study Digest)",
+            title = "1.4 I Have a Dream — Martin Luther King Jr. (Modified Study Digest)",
             type = "DETAILED_NOTES",
             originalLanguage = "en",
             summary = "Delivered on August 28, 1963 in Washington, D.C., during the March on Washington for Jobs and Freedom, demanding racial justice through nonviolent \"soul force\" and American brotherhood.",
@@ -233,7 +240,7 @@ object EnglishAec1SeedData {
         StudyMaterialEntity(
             id = "mat_aec1_5",
             chapterId = "ch_aec1_5",
-            title = "1.5 Out of Business — R.K. Narayan (Study Digest)",
+            title = "1.5 Out of Business — R.K. Narayan (Modified Study Digest)",
             type = "DETAILED_NOTES",
             originalLanguage = "en",
             summary = "Short story from An Astrologer's Day and Other Stories (1947) tracing Malgudi gramophone agent Rama Rao's sudden ruin, crossword gambling obsession with The Captain, narrow escape, and fresh start.",
@@ -303,6 +310,8 @@ object EnglishAec1SeedData {
     )
 
     suspend fun seedIfMissing(dao: ScholarDao) {
+        val existingChapters = dao.observeApprovedChapters().first()
+            .filter { it.subjectId == SUBJECT_ID }
         if (dao.countChaptersForSubject(SUBJECT_ID) < chapters.size) {
             dao.insertSubject(subject)
             dao.insertChapters(chapters)
@@ -313,6 +322,10 @@ object EnglishAec1SeedData {
             }
             dao.insertQuestions(orderedQuestions)
             dao.insertMockTests(mockTests)
+        } else if (existingChapters.any { it.sourcePdfName != PDF_DISPLAY_NAME }) {
+            dao.insertSubject(subject)
+            dao.insertChapters(chapters)
+            dao.insertStudyMaterials(materials)
         }
     }
 }

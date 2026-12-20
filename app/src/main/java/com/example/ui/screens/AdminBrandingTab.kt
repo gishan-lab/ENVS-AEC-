@@ -67,7 +67,7 @@ fun AdminBrandingTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Text("College Crest Logo Management", style = MaterialTheme.typography.titleLarge)
+                        Text("Global ENVS / AEC® Logo Management", style = MaterialTheme.typography.titleLarge)
                     }
 
                     Row(
@@ -78,13 +78,14 @@ fun AdminBrandingTab(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CollegeCrestLogo(
                                 logoPath = branding.activeLogoPath,
-                                size = 84.dp,
+                                size = 96.dp,
                                 showGoldRing = true,
+                                useFullBadge = true,
                                 modifier = Modifier.testTag("admin_active_logo")
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = if (branding.activeLogoPath == null) "Default Crest" else "Custom Logo",
+                                text = if (branding.activeLogoPath == null) "Official ENVS / AEC® Logo" else "Custom Global Logo",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -149,8 +150,9 @@ fun AdminBrandingTab(
                                 )
                                 CollegeCrestLogo(
                                     logoPath = staged.localPath,
-                                    size = 96.dp,
+                                    size = 104.dp,
                                     showGoldRing = true,
+                                    useFullBadge = true,
                                     modifier = Modifier.testTag("admin_logo_preview")
                                 )
                                 Text(staged.displayName, style = MaterialTheme.typography.bodySmall)
@@ -188,7 +190,7 @@ fun AdminBrandingTab(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("College Banner Image", style = MaterialTheme.typography.titleLarge)
+                    Text("Platform Banner Image", style = MaterialTheme.typography.titleLarge)
                     CollegeBannerImage(
                         bannerPath = previewBanner?.localPath ?: branding.bannerImagePath,
                         modifier = Modifier

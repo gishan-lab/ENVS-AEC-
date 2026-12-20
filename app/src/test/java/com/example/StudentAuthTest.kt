@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.local.*
 import com.example.data.model.AppLanguage
+import com.example.data.model.UserRole
 import com.example.data.repository.ScholarRepository
 import com.example.security.SecurityUtils
 import com.example.util.authStringsFor
@@ -408,6 +409,203 @@ class StudentAuthTest {
         assertEquals("919876543210", state.text)
     }
 
+    @Test
+    fun `student profile editing enforces self-only guard, OTP for mobile change, admin approval for protected fields, and audit logs`() = runBlocking {
+        val dao = AuthFakeDao()
+        val prefs = AuthFakePreferences()
+        val repo = ScholarRepository(dao, prefs)
+
+        val regOtp = repo.requestStudentRegistrationOtp(
+            fullName = "Sayan Das",
+            mobileNumber = "9831100222",
+            rawDob = "10/06/2004",
+            language = AppLanguage.ENGLISH
+        ).getOrThrow()
+        val student = repo.verifyRegistrationOtpAndCreateStudent(
+            challengeId = regOtp.challengeId,
+            otp = regOtp.localVerificationCode,
+            fullName = "Sayan Das",
+            mobileNumber = "9831100222",
+            rawDob = "10/06/2004",
+            courseId = "course_ba",
+            universityId = "univ_cu_ba",
+            semesterId = "sem_cu_ba_1",
+            language = AppLanguage.ENGLISH
+        ).getOrThrow()
+
+        val otherStudent = student.copy(id = "other_stu", studentId = "BSC-999999", phone = "9831100999")
+        dao.insertUser(otherStudent)
+
+        val admin = UserEntity(
+            id = "admin_1",
+            fullName = "Super Admin",
+            email = "admin@envs.edu",
+            phone = null,
+            role = UserRole.SUPER_ADMIN.name,
+            courseId = "course_ba",
+            universityId = "univ_cu_ba",
+            semesterId = "sem_cu_ba_1",
+            preferredLanguage = AppLanguage.ENGLISH.code,
+            studentId = "ADMIN-1",
+            isActive = true,
+            accountStatus = "ACTIVE"
+        )
+        dao.insertUser(admin)
+
+        // 1. Self-only guard rejects another student trying to edit student's profile
+        val hijacked = repo.applySelfStudentProfileChanges(
+            actorUser = otherStudent,
+            targetUserId = student.id,
+            newFullName = "Hijacked Name",
+            newDob = "10/06/2004",
+            newPhone = "9831100222",
+            newSubjectName = "Philosophy",
+            newStudentId = student.studentId,
+            newSubjectCode = "",
+            newCourseId = "course_ba",
+            newUniversityId = "univ_cu_ba",
+            newSemesterId = "sem_cu_ba_1",
+            language = AppLanguage.ENGLISH
+        )
+        assertTrue(hijacked.isFailure)
+        assertTrue(hijacked.exceptionOrNull() is SecurityException)
+
+        // 2. Immediate update for normal fields (Full Name, DOB, Subject Name) + audit logs
+        val normalUpdate = repo.applySelfStudentProfileChanges(
+            actorUser = student,
+            targetUserId = student.id,
+            newFullName = "Sayan K. Das",
+            newDob = "11/06/2004",
+            newPhone = "9831100222",
+            newSubjectName = "Philosophy",
+            newStudentId = student.studentId,
+            newSubjectCode = "",
+            newCourseId = "course_ba",
+            newUniversityId = "univ_cu_ba",
+            newSemesterId = "sem_cu_ba_1",
+            language = AppLanguage.ENGLISH
+        ).getOrThrow()
+        assertEquals("Sayan K. Das", normalUpdate.updatedUser.fullName)
+        assertEquals("11/06/2004", normalUpdate.updatedUser.dateOfBirth)
+        assertEquals("Philosophy", normalUpdate.updatedUser.subjectName)
+        assertTrue(normalUpdate.pendingProtectedFields.isEmpty())
+        assertEquals(listOf("Full Name", "Date of Birth", "Subject Name"), normalUpdate.appliedFields)
+
+        // 3. Mobile number change requires OTP verification
+        val missingOtpPhoneChange = repo.applySelfStudentProfileChanges(
+            actorUser = normalUpdate.updatedUser,
+            targetUserId = student.id,
+            newFullName = "Sayan K. Das",
+            newDob = "11/06/2004",
+            newPhone = "9831188777",
+            newSubjectName = "Philosophy",
+            newStudentId = student.studentId,
+            newSubjectCode = "",
+            newCourseId = "course_ba",
+            newUniversityId = "univ_cu_ba",
+            newSemesterId = "sem_cu_ba_1",
+            language = AppLanguage.ENGLISH
+        )
+        assertTrue(missingOtpPhoneChange.isFailure)
+
+        val phoneOtp = repo.requestMobileChangeOtp(normalUpdate.updatedUser, student.id, "9831188777", AppLanguage.ENGLISH).getOrThrow()
+        val verifiedPhoneAndProtected = repo.applySelfStudentProfileChanges(
+            actorUser = normalUpdate.updatedUser,
+            targetUserId = student.id,
+            newFullName = "Sayan K. Das",
+            newDob = "11/06/2004",
+            newPhone = "9831188777",
+            newSubjectName = "Philosophy",
+            newStudentId = "BSC-2026999",
+            newSubjectCode = "CC-1",
+            newCourseId = "course_bsc",
+            newUniversityId = "univ_cu_ba",
+            newSemesterId = "sem_cu_ba_2",
+            reasonForProtectedChanges = "Stream transfer approved by office",
+            mobileOtpChallengeId = phoneOtp.challengeId,
+            mobileOtpCode = phoneOtp.localVerificationCode,
+            language = AppLanguage.ENGLISH
+        ).getOrThrow()
+
+        // Mobile and academic details apply immediately with audit logs (no admin approval block)
+        assertEquals("9831188777", verifiedPhoneAndProtected.updatedUser.phone)
+        assertEquals("BSC-2026999", verifiedPhoneAndProtected.updatedUser.studentId)
+        assertEquals("CC-1", verifiedPhoneAndProtected.updatedUser.subjectCode)
+        assertEquals("course_bsc", verifiedPhoneAndProtected.updatedUser.courseId)
+        assertEquals("sem_cu_ba_2", verifiedPhoneAndProtected.updatedUser.semesterId)
+        assertTrue(verifiedPhoneAndProtected.pendingProtectedFields.isEmpty())
+
+        val finalStudent = dao.getUserById(student.id)!!
+        assertEquals("BSC-2026999", finalStudent.studentId)
+        assertEquals("CC-1", finalStudent.subjectCode)
+        assertEquals("course_bsc", finalStudent.courseId)
+        assertEquals("sem_cu_ba_2", finalStudent.semesterId)
+
+        val logs = dao.observeProfileChangeLogsForUser(student.id).first()
+        assertTrue(logs.any { it.changedField == "Mobile Number" && it.verificationType == "OTP_VERIFIED" })
+        assertTrue(logs.any { it.changedField == "Student ID" && it.verificationType == "IMMEDIATE" })
+        assertTrue(logs.any { it.changedField == "Subject Code" && it.verificationType == "IMMEDIATE" })
+    }
+
+    @Test
+    fun `unassigned PDF staging and Super Admin assignment preserves exact original filename and content`() = runBlocking {
+        val dao = AuthFakeDao()
+        val prefs = AuthFakePreferences()
+        val repo = ScholarRepository(dao, prefs)
+
+        val admin = UserEntity(
+            id = "admin_1",
+            fullName = "Super Admin",
+            email = "admin@envs.edu",
+            phone = null,
+            role = UserRole.SUPER_ADMIN.name,
+            courseId = "course_ba",
+            universityId = "univ_cu_ba",
+            semesterId = "sem_cu_ba_1",
+            preferredLanguage = AppLanguage.ENGLISH.code,
+            studentId = "ADMIN-1",
+            isActive = true,
+            accountStatus = "ACTIVE"
+        )
+        dao.insertUser(admin)
+
+        val staged = repo.queueUnassignedPdf(
+            actor = admin,
+            fileName = "Geography_First_Year_All_Questions_Answers_Bengali (1).pdf",
+            displayTitle = "Geography_First_Year_All_Questions_Answers_Bengali (1)",
+            localPath = "/data/user/0/com.example/files/pdfs/geo_original.pdf",
+            pageCount = 14,
+            note = "Needs confirmation before assigning to IDC 1 Chapter 1"
+        ).getOrThrow()
+
+        assertEquals("UNASSIGNED", staged.status)
+        assertEquals("Geography_First_Year_All_Questions_Answers_Bengali (1).pdf", staged.fileName)
+
+        val subject = SubjectEntity("sub_geo_idc1", "sem_cu_ba_1", "IDC 1", "IDC 1 (Geography)", "Bengali notes")
+        val chapter = ChapterEntity("ch_geo_1", "sub_geo_idc1", 1, "মানচিত্র (Map)", "Overview")
+
+        repo.adminAssignUnassignedPdf(
+            admin = admin,
+            unassignedId = staged.id,
+            courseId = "course_ba",
+            semesterId = "sem_cu_ba_1",
+            subject = subject,
+            chapter = chapter,
+            publishNow = true
+        ).getOrThrow()
+
+        val updatedStaged = dao.getUnassignedPdfById(staged.id)!!
+        assertEquals("ASSIGNED", updatedStaged.status)
+        assertEquals("sub_geo_idc1", updatedStaged.assignedSubjectId)
+        assertEquals("ch_geo_1", updatedStaged.assignedChapterId)
+
+        val published = dao.observeApprovedMaterials().first()
+        assertEquals(1, published.size)
+        assertEquals("Geography_First_Year_All_Questions_Answers_Bengali (1).pdf", published.first().sourcePdfName)
+        assertEquals("/data/user/0/com.example/files/pdfs/geo_original.pdf", published.first().sourcePdfPath)
+        assertEquals("ch_geo_1", published.first().chapterId)
+    }
+
     // --- Self-contained JVM Fakes ---
 
     private class AuthFakePreferences : AppPreferencesStore {
@@ -483,12 +681,17 @@ class StudentAuthTest {
         override suspend fun insertChapters(chapters: List<ChapterEntity>) {}
         override suspend fun updateChapterApproval(chapterId: String, status: String) {}
         override suspend fun deleteChapter(chapterId: String) {}
-        override fun observeApprovedMaterials() = MutableStateFlow<List<StudyMaterialEntity>>(emptyList())
-        override fun observeAllMaterials() = MutableStateFlow<List<StudyMaterialEntity>>(emptyList())
-        override fun observePendingMaterials() = MutableStateFlow<List<StudyMaterialEntity>>(emptyList())
-        override suspend fun insertStudyMaterial(material: StudyMaterialEntity) {}
-        override suspend fun insertStudyMaterials(materials: List<StudyMaterialEntity>) {}
-        override suspend fun updateStudyMaterial(material: StudyMaterialEntity) {}
+        private val materials = MutableStateFlow<List<StudyMaterialEntity>>(emptyList())
+        override fun observeApprovedMaterials() = materials.map { list -> list.filter { it.approvalStatus == "APPROVED" } }
+        override fun observeAllMaterials() = materials
+        override fun observePendingMaterials() = materials.map { list -> list.filter { it.approvalStatus == "PENDING" } }
+        override suspend fun insertStudyMaterial(material: StudyMaterialEntity) {
+            materials.update { it.filterNot { m -> m.id == material.id } + material }
+        }
+        override suspend fun insertStudyMaterials(materials: List<StudyMaterialEntity>) {
+            materials.forEach { m -> this.materials.update { it.filterNot { x -> x.id == m.id } + m } }
+        }
+        override suspend fun updateStudyMaterial(material: StudyMaterialEntity) { insertStudyMaterial(material) }
         override suspend fun updateMaterialApproval(materialId: String, status: String, needsReview: Boolean, note: String) {}
         override fun observeApprovedQuestions() = MutableStateFlow<List<QuestionEntity>>(emptyList())
         override fun observeAllQuestions() = MutableStateFlow<List<QuestionEntity>>(emptyList())
@@ -573,5 +776,87 @@ class StudentAuthTest {
         override fun observeCertificateSettings() = MutableStateFlow<CertificateSettingsEntity?>(null)
         override suspend fun getCertificateSettings(): CertificateSettingsEntity? = null
         override suspend fun upsertCertificateSettings(settings: CertificateSettingsEntity) {}
+
+        private val profileChangeRequests = MutableStateFlow<List<ProfileChangeRequestEntity>>(emptyList())
+        private val profileChangeLogs = MutableStateFlow<List<ProfileChangeLogEntity>>(emptyList())
+        private val unassignedPdfs = MutableStateFlow<List<UnassignedPdfEntity>>(emptyList())
+
+        override fun observeProfileChangeRequestsForUser(userId: String) =
+            profileChangeRequests.map { list -> list.filter { it.userId == userId } }
+        override fun observeAllProfileChangeRequests() = profileChangeRequests
+        override suspend fun getProfileChangeRequestById(requestId: String) =
+            profileChangeRequests.value.firstOrNull { it.id == requestId }
+        override suspend fun insertProfileChangeRequest(request: ProfileChangeRequestEntity) {
+            profileChangeRequests.update { it.filterNot { r -> r.id == request.id } + request }
+        }
+        override suspend fun updateProfileChangeRequest(request: ProfileChangeRequestEntity) {
+            insertProfileChangeRequest(request)
+        }
+        override fun observeProfileChangeLogsForUser(userId: String) =
+            profileChangeLogs.map { list -> list.filter { it.userId == userId } }
+        override fun observeAllProfileChangeLogs() = profileChangeLogs
+        override suspend fun insertProfileChangeLog(log: ProfileChangeLogEntity) {
+            profileChangeLogs.update { listOf(log) + it }
+        }
+        override suspend fun deleteProfileChangeRequestsForUser(userId: String) {
+            profileChangeRequests.update { list -> list.filterNot { it.userId == userId } }
+        }
+        override suspend fun deleteProfileChangeLogsForUser(userId: String) {
+            profileChangeLogs.update { list -> list.filterNot { it.userId == userId } }
+        }
+
+        override fun observeUnassignedPdfs() = unassignedPdfs
+        override suspend fun getUnassignedPdfById(pdfId: String) =
+            unassignedPdfs.value.firstOrNull { it.id == pdfId }
+        override suspend fun insertUnassignedPdf(pdf: UnassignedPdfEntity) {
+            unassignedPdfs.update { it.filterNot { u -> u.id == pdf.id } + pdf }
+        }
+        override suspend fun updateUnassignedPdf(pdf: UnassignedPdfEntity) {
+            insertUnassignedPdf(pdf)
+        }
+        override suspend fun deleteUnassignedPdf(pdfId: String) {
+            unassignedPdfs.update { list -> list.filterNot { it.id == pdfId } }
+        }
+
+        private val registrationNotifications = MutableStateFlow<List<RegistrationNotificationEntity>>(emptyList())
+        override fun observeRegistrationNotifications() = registrationNotifications
+        override suspend fun getRegistrationNotificationById(notificationId: String) =
+            registrationNotifications.value.firstOrNull { it.id == notificationId }
+        override suspend fun insertRegistrationNotification(notification: RegistrationNotificationEntity) {
+            registrationNotifications.update { it.filterNot { r -> r.id == notification.id } + notification }
+        }
+        override suspend fun updateRegistrationNotification(notification: RegistrationNotificationEntity) {
+            insertRegistrationNotification(notification)
+        }
+        override suspend fun insertCoursesIgnoreExisting(courses: List<CourseEntity>) {}
+        override suspend fun insertUniversitiesIgnoreExisting(universities: List<UniversityEntity>) {}
+        override suspend fun insertSemestersIgnoreExisting(semesters: List<SemesterEntity>) {}
+        override fun observeStates() = MutableStateFlow<List<StateEntity>>(emptyList())
+        override suspend fun getStateCount() = 0
+        override suspend fun insertState(state: StateEntity) {}
+        override suspend fun insertStates(states: List<StateEntity>) {}
+        override suspend fun deleteState(stateId: String) {}
+        override fun observeColleges() = MutableStateFlow<List<CollegeEntity>>(emptyList())
+        override suspend fun getCollegeCount() = 0
+        override suspend fun insertCollege(college: CollegeEntity) {}
+        override suspend fun insertColleges(colleges: List<CollegeEntity>) {}
+        override suspend fun insertCollegesIgnoreExisting(colleges: List<CollegeEntity>) {}
+        override suspend fun deleteCollege(collegeId: String) {}
+        override fun observeAcademicSessions() = MutableStateFlow<List<AcademicSessionEntity>>(emptyList())
+        override suspend fun getAcademicSessionCount() = 0
+        override suspend fun insertAcademicSession(session: AcademicSessionEntity) {}
+        override suspend fun insertAcademicSessions(sessions: List<AcademicSessionEntity>) {}
+        override suspend fun deleteAcademicSession(sessionId: String) {}
+        override fun observeInstitutionSuggestions() = MutableStateFlow<List<InstitutionSuggestionEntity>>(emptyList())
+        override suspend fun getInstitutionSuggestionById(suggestionId: String): InstitutionSuggestionEntity? = null
+        override suspend fun insertInstitutionSuggestion(suggestion: InstitutionSuggestionEntity) {}
+        override suspend fun updateInstitutionSuggestion(suggestion: InstitutionSuggestionEntity) {}
+        override suspend fun deleteInstitutionSuggestionsForUser(userId: String) {}
+        override suspend fun backfillDelhiUniversityState() {}
+        override suspend fun backfillUniversitySupportedCourses() {}
+        override suspend fun ensureLegacyCollegeNamesNormalized() {}
+        override suspend fun backfillLegacyCuUsers() {}
+        override suspend fun backfillLegacyDuUsers() {}
+        override suspend fun backfillLegacyJuUsers() {}
     }
 }

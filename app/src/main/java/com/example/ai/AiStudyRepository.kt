@@ -11,6 +11,18 @@ data class AiConversionResult(
     val noticeBanner: String
 )
 
+data class AiChatTurn(
+    val isUser: Boolean,
+    val text: String
+)
+
+data class AiAgentReply(
+    val answerText: String,
+    val matchedSourceTitles: List<String>,
+    val isSamplePlaceholder: Boolean,
+    val noticeBanner: String
+)
+
 interface AiStudyRepository {
     val isLiveAiConnected: Boolean
     val statusNotice: String
@@ -34,4 +46,11 @@ interface AiStudyRepository {
         sourceNotes: String,
         adminUserId: String
     ): Result<AiConversionResult>
+
+    suspend fun askAgent(
+        question: String,
+        history: List<AiChatTurn>,
+        language: String,
+        localKnowledgeSnippets: List<Pair<String, String>> = emptyList()
+    ): Result<AiAgentReply>
 }

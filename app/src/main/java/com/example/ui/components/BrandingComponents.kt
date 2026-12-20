@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,6 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,23 +47,25 @@ fun CollegeCrestLogo(
     logoPath: String?,
     size: Dp,
     modifier: Modifier = Modifier,
-    showGoldRing: Boolean = false
+    showGoldRing: Boolean = false,
+    useFullBadge: Boolean = false
 ) {
     val fileExists = remember(logoPath) {
         !logoPath.isNullOrBlank() && File(logoPath).exists()
     }
     val isMissingCustomPath = !logoPath.isNullOrBlank() && !fileExists
+    val shape = if (useFullBadge) androidx.compose.foundation.shape.RoundedCornerShape(size * 0.16f) else CircleShape
 
     val containerModifier = modifier
         .size(size)
         .then(
             if (showGoldRing) {
                 Modifier
-                    .clip(CircleShape)
-                    .border(2.dp, MaterialTheme.colorScheme.secondary, CircleShape)
-                    .background(Color.White)
+                    .clip(shape)
+                    .border(2.dp, MaterialTheme.colorScheme.secondary, shape)
+                    .background(Color(0xFF04175E))
             } else {
-                Modifier.clip(CircleShape)
+                Modifier.clip(shape)
             }
         )
 
@@ -71,7 +77,7 @@ fun CollegeCrestLogo(
             fileExists -> {
                 AsyncImage(
                     model = File(logoPath!!),
-                    contentDescription = "${BrandConstants.COLLEGE_NAME} ${BrandConstants.PLATFORM_TITLE} crest logo",
+                    contentDescription = BrandConstants.LOGO_CONTENT_DESC,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -80,13 +86,13 @@ fun CollegeCrestLogo(
                 // Temporary placeholder if uploaded logo path is unavailable
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = CircleShape,
+                    shape = shape,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.School,
-                            contentDescription = "Temporary crest placeholder",
+                            contentDescription = "Temporary logo placeholder",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(size * 0.55f)
                         )
@@ -95,8 +101,10 @@ fun CollegeCrestLogo(
             }
             else -> {
                 Image(
-                    painter = painterResource(id = R.drawable.img_bsc_crest_logo),
-                    contentDescription = "${BrandConstants.COLLEGE_NAME} ${BrandConstants.PLATFORM_TITLE} crest logo",
+                    painter = painterResource(
+                        id = if (useFullBadge) R.drawable.img_envs_aec_logo_full else R.drawable.img_envs_aec_logo_mark
+                    ),
+                    contentDescription = BrandConstants.LOGO_CONTENT_DESC,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -190,69 +198,128 @@ fun BrandSplashScreen(
     branding: BrandingSettingsEntity,
     onFinished: () -> Unit
 ) {
-    val scale = remember { Animatable(0.76f) }
-    val alpha = remember { Animatable(0f) }
+    val reducedMotion = rememberPrefersReducedMotion()
+    val scale = remember { Animatable(if (reducedMotion) 1f else 0.78f) }
+    val alpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "splash_glow")
+    val ringSpin by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = 6500, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
+        ),
+        label = "splash_ring_spin"
+    )
+    val auraScale by inf.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.08f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "splash_aura_pulse"
+    )
 
     LaunchedEffect(Unit) {
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
-        )
-        alpha.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 450)
-        )
-        kotlinx.coroutines.delay(950)
+        if (!reducedMotion) {
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
+            )
+        }
+        kotlinx.coroutines.delay(if (reducedMotion) 650 else 1250)
         onFinished()
     }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(durationMillis = 600))
+        if (!reducedMotion) {
+            alpha.animateTo(1f, animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing))
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF071D4E),
-                        Color(0xFF10378C),
-                        Color(0xFF061539)
-                    )
-                )
-            )
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp, vertical = 28.dp)
+            .background(Color(0xFF040F2E))
             .testTag("splash_screen")
     ) {
+        // Studio-rendered cosmic royal navy, rose-violet aurora & golden stardust background
+        Image(
+            painter = painterResource(id = R.drawable.img_dash_splash_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (!reducedMotion) {
+                        scaleX = 1.04f + (auraScale - 1f) * 0.25f
+                        scaleY = 1.04f + (auraScale - 1f) * 0.25f
+                    }
+                }
+        )
+
+        // Subtle atmospheric veil so white & gold typography glows cleanly
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x33040F2E), Color(0x11040F2E), Color(0xAA040F2E))
+                    )
+                )
+        )
+
+        RomanticAmbientBackground(
+            isDark = true,
+            modifier = Modifier.fillMaxSize()
+        )
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .align(Alignment.Center)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
                 .scale(scale.value)
                 .alpha(alpha.value)
         ) {
             if (branding.showOnSplash) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(216.dp)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0x55F7C331),
-                                    Color(0x00F7C331)
-                                )
-                            ),
-                            shape = CircleShape
-                        )
+                    modifier = Modifier.size(228.dp)
                 ) {
+                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                        val pulse = if (reducedMotion) 1f else auraScale
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x88FFE57F), Color(0x44FF7EC3), Color.Transparent)
+                            ),
+                            radius = size.minDimension * 0.56f * pulse
+                        )
+                        rotate(if (reducedMotion) 20f else ringSpin) {
+                            drawCircle(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFE57F),
+                                        Color(0xFFD99800),
+                                        Color(0xFFFF7EC3),
+                                        Color.White,
+                                        Color(0xFFFFE57F)
+                                    )
+                                ),
+                                radius = size.minDimension * 0.45f,
+                                style = Stroke(width = 4.5.dp.toPx())
+                            )
+                        }
+                    }
                     CollegeCrestLogo(
                         logoPath = branding.activeLogoPath,
-                        size = 192.dp,
-                        showGoldRing = true,
+                        size = 186.dp,
+                        showGoldRing = false,
+                        useFullBadge = true,
                         modifier = Modifier.testTag("splash_logo")
                     )
                 }
@@ -380,8 +447,9 @@ fun BrandAboutCard(
             if (branding.showOnAbout) {
                 CollegeCrestLogo(
                     logoPath = branding.activeLogoPath,
-                    size = 112.dp,
+                    size = 128.dp,
                     showGoldRing = true,
+                    useFullBadge = true,
                     modifier = Modifier.testTag("about_logo")
                 )
             }
@@ -433,8 +501,9 @@ fun AuthFormCrestHeader(
     ) {
         CollegeCrestLogo(
             logoPath = logoPath,
-            size = 88.dp,
+            size = 96.dp,
             showGoldRing = true,
+            useFullBadge = true,
             modifier = Modifier.testTag(logoTestTag)
         )
         Text(

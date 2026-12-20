@@ -391,11 +391,14 @@ class CertificateSystemTest {
         val chapters = dao.observeApprovedChapters().first().filter { it.subjectId == GeographyIdc1SeedData.SUBJECT_ID }
         assertEquals(7, chapters.size)
         assertEquals(7, dao.countChaptersForSubject(GeographyIdc1SeedData.SUBJECT_ID))
+        assertEquals("Geography_First_Year_All_Questions_Answers_Bengali (1).pdf", GeographyIdc1SeedData.PDF_DISPLAY_NAME)
+        assertTrue(chapters.all { it.sourcePdfName == GeographyIdc1SeedData.PDF_DISPLAY_NAME })
 
         val chIds = chapters.map { it.id }.toSet()
         val materials = dao.observeApprovedMaterials().first().filter { it.chapterId in chIds }
         assertEquals(7, materials.size)
         assertTrue(materials.all { it.sourcePdfPath == GeographyIdc1SeedData.PDF_ASSET_URI })
+        assertTrue(materials.all { it.sourcePdfName == GeographyIdc1SeedData.PDF_DISPLAY_NAME })
 
         val questions = dao.observeApprovedQuestions().first().filter { it.subjectId == GeographyIdc1SeedData.SUBJECT_ID }
         assertTrue(questions.size >= 40)
@@ -423,11 +426,14 @@ class CertificateSystemTest {
         val chapters = dao.observeApprovedChapters().first().filter { it.subjectId == EnglishAec1SeedData.SUBJECT_ID }
         assertEquals(5, chapters.size)
         assertEquals(5, dao.countChaptersForSubject(EnglishAec1SeedData.SUBJECT_ID))
+        assertEquals("AEC1_Study_Pack_MCQ_SAQ.pdf", EnglishAec1SeedData.PDF_DISPLAY_NAME)
+        assertTrue(chapters.all { it.sourcePdfName == EnglishAec1SeedData.PDF_DISPLAY_NAME })
 
         val chIds = chapters.map { it.id }.toSet()
         val materials = dao.observeApprovedMaterials().first().filter { it.chapterId in chIds }
         assertEquals(5, materials.size)
         assertTrue(materials.all { it.sourcePdfPath == EnglishAec1SeedData.PDF_ASSET_URI })
+        assertTrue(materials.all { it.sourcePdfName == EnglishAec1SeedData.PDF_DISPLAY_NAME })
 
         val questions = dao.observeApprovedQuestions().first().filter { it.subjectId == EnglishAec1SeedData.SUBJECT_ID }
         assertEquals(80, questions.size)
@@ -695,5 +701,87 @@ class CertificateSystemTest {
         override fun observeCertificateSettings() = certSettings
         override suspend fun getCertificateSettings() = certSettings.value
         override suspend fun upsertCertificateSettings(settings: CertificateSettingsEntity) { certSettings.value = settings }
+
+        private val profileChangeRequests = MutableStateFlow<List<ProfileChangeRequestEntity>>(emptyList())
+        private val profileChangeLogs = MutableStateFlow<List<ProfileChangeLogEntity>>(emptyList())
+        private val unassignedPdfs = MutableStateFlow<List<UnassignedPdfEntity>>(emptyList())
+
+        override fun observeProfileChangeRequestsForUser(userId: String) =
+            profileChangeRequests.map { list -> list.filter { it.userId == userId } }
+        override fun observeAllProfileChangeRequests() = profileChangeRequests
+        override suspend fun getProfileChangeRequestById(requestId: String) =
+            profileChangeRequests.value.firstOrNull { it.id == requestId }
+        override suspend fun insertProfileChangeRequest(request: ProfileChangeRequestEntity) {
+            profileChangeRequests.update { it.filterNot { r -> r.id == request.id } + request }
+        }
+        override suspend fun updateProfileChangeRequest(request: ProfileChangeRequestEntity) {
+            insertProfileChangeRequest(request)
+        }
+        override fun observeProfileChangeLogsForUser(userId: String) =
+            profileChangeLogs.map { list -> list.filter { it.userId == userId } }
+        override fun observeAllProfileChangeLogs() = profileChangeLogs
+        override suspend fun insertProfileChangeLog(log: ProfileChangeLogEntity) {
+            profileChangeLogs.update { listOf(log) + it }
+        }
+        override suspend fun deleteProfileChangeRequestsForUser(userId: String) {
+            profileChangeRequests.update { list -> list.filterNot { it.userId == userId } }
+        }
+        override suspend fun deleteProfileChangeLogsForUser(userId: String) {
+            profileChangeLogs.update { list -> list.filterNot { it.userId == userId } }
+        }
+
+        override fun observeUnassignedPdfs() = unassignedPdfs
+        override suspend fun getUnassignedPdfById(pdfId: String) =
+            unassignedPdfs.value.firstOrNull { it.id == pdfId }
+        override suspend fun insertUnassignedPdf(pdf: UnassignedPdfEntity) {
+            unassignedPdfs.update { it.filterNot { u -> u.id == pdf.id } + pdf }
+        }
+        override suspend fun updateUnassignedPdf(pdf: UnassignedPdfEntity) {
+            insertUnassignedPdf(pdf)
+        }
+        override suspend fun deleteUnassignedPdf(pdfId: String) {
+            unassignedPdfs.update { list -> list.filterNot { it.id == pdfId } }
+        }
+
+        private val registrationNotifications = MutableStateFlow<List<RegistrationNotificationEntity>>(emptyList())
+        override fun observeRegistrationNotifications() = registrationNotifications
+        override suspend fun getRegistrationNotificationById(notificationId: String) =
+            registrationNotifications.value.firstOrNull { it.id == notificationId }
+        override suspend fun insertRegistrationNotification(notification: RegistrationNotificationEntity) {
+            registrationNotifications.update { it.filterNot { r -> r.id == notification.id } + notification }
+        }
+        override suspend fun updateRegistrationNotification(notification: RegistrationNotificationEntity) {
+            insertRegistrationNotification(notification)
+        }
+        override suspend fun insertCoursesIgnoreExisting(courses: List<CourseEntity>) {}
+        override suspend fun insertUniversitiesIgnoreExisting(universities: List<UniversityEntity>) {}
+        override suspend fun insertSemestersIgnoreExisting(semesters: List<SemesterEntity>) {}
+        override fun observeStates() = MutableStateFlow<List<StateEntity>>(emptyList())
+        override suspend fun getStateCount() = 0
+        override suspend fun insertState(state: StateEntity) {}
+        override suspend fun insertStates(states: List<StateEntity>) {}
+        override suspend fun deleteState(stateId: String) {}
+        override fun observeColleges() = MutableStateFlow<List<CollegeEntity>>(emptyList())
+        override suspend fun getCollegeCount() = 0
+        override suspend fun insertCollege(college: CollegeEntity) {}
+        override suspend fun insertColleges(colleges: List<CollegeEntity>) {}
+        override suspend fun insertCollegesIgnoreExisting(colleges: List<CollegeEntity>) {}
+        override suspend fun deleteCollege(collegeId: String) {}
+        override fun observeAcademicSessions() = MutableStateFlow<List<AcademicSessionEntity>>(emptyList())
+        override suspend fun getAcademicSessionCount() = 0
+        override suspend fun insertAcademicSession(session: AcademicSessionEntity) {}
+        override suspend fun insertAcademicSessions(sessions: List<AcademicSessionEntity>) {}
+        override suspend fun deleteAcademicSession(sessionId: String) {}
+        override fun observeInstitutionSuggestions() = MutableStateFlow<List<InstitutionSuggestionEntity>>(emptyList())
+        override suspend fun getInstitutionSuggestionById(suggestionId: String): InstitutionSuggestionEntity? = null
+        override suspend fun insertInstitutionSuggestion(suggestion: InstitutionSuggestionEntity) {}
+        override suspend fun updateInstitutionSuggestion(suggestion: InstitutionSuggestionEntity) {}
+        override suspend fun deleteInstitutionSuggestionsForUser(userId: String) {}
+        override suspend fun backfillDelhiUniversityState() {}
+        override suspend fun backfillUniversitySupportedCourses() {}
+        override suspend fun ensureLegacyCollegeNamesNormalized() {}
+        override suspend fun backfillLegacyCuUsers() {}
+        override suspend fun backfillLegacyDuUsers() {}
+        override suspend fun backfillLegacyJuUsers() {}
     }
 }

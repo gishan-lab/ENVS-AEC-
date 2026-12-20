@@ -4,11 +4,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -30,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -46,10 +55,26 @@ import com.example.data.model.AppLanguage
 import com.example.ui.AcademicCatalogState
 import com.example.ui.ScholarViewModel
 import com.example.ui.StudentPrivateState
+import com.example.ui.components.AnimatedBluePadlockIcon
+import com.example.ui.components.AnimatedBookmark3DIcon
+import com.example.ui.components.AnimatedFloatingHeartBadge
+import com.example.ui.components.AnimatedPageTurnBookIcon
 import com.example.ui.components.EnvsBrandPalette
 import com.example.ui.components.PdfPagePreviewDialog
 import com.example.ui.components.ResponsiveContentFrame
-import com.example.ui.components.RoyalNavyCurvedTopBar
+import com.example.ui.components.Romantic3DSubjectCard
+import com.example.ui.components.RomanticAmbientBackground
+import com.example.ui.components.RomanticRoseCornerDecoration
+import com.example.ui.components.RomanticSemesterDropdownPill
+import com.example.ui.components.RomanticStudyLibraryHeader
+import com.example.ui.components.RomanticSubjectDetailsPanel
+import com.example.ui.components.RomanticSubjectTabPill
+import com.example.ui.components.diagonalLightSweep
+import com.example.ui.components.ElectromagneticEnvsAecBridge
+import com.example.ui.components.NewAddedBadge
+import com.example.ui.components.isNewAddedPdf
+import com.example.ui.components.premiumTouchTilt
+import com.example.ui.components.staggeredEntrance
 import com.example.ui.components.subjectVisualStyleFor
 import com.example.util.LocalAppStrings
 
@@ -67,7 +92,8 @@ private data class SubjectPdfEntry(
     val subtitle: String,
     val pdfPath: String,
     val fileName: String,
-    val chapter: ChapterEntity?
+    val chapter: ChapterEntity?,
+    val isNewAdded: Boolean = false
 )
 
 @Composable
@@ -177,25 +203,60 @@ fun StudyLibraryScreen(
         catalog.subjects.associate { sub ->
             val chMap = catalog.approvedChapters.filter { it.subjectId == sub.id }.associateBy { it.id }
             val matPdfs = catalog.approvedMaterials
-                .filter { mat -> mat.chapterId in chMap.keys && !mat.sourcePdfPath.isNullOrBlank() }
-                .map { mat ->
-                    val ch = chMap[mat.chapterId]
+                .filter { mat ->
+                    mat.chapterId in chMap.keys &&
+                        !mat.sourcePdfPath.isNullOrBlank() &&
+                        com.example.domain.AcademicScopeHelper.matchesInstitutionScope(
+                            mat.universityId,
+                            mat.collegeId,
+                            selectedUniversityId,
+                            user.collegeId
+                        )
+                }
+                .groupBy { mat -> mat.sourcePdfPath.orEmpty() to (mat.sourcePdfName ?: "${mat.title}.pdf") }
+                .values
+                .map { group ->
+                    val firstMat = group.first()
+                    val coveredChapters = group
+                        .mapNotNull { chMap[it.chapterId] }
+                        .distinctBy { it.id }
+                        .sortedBy { it.number }
+                    val firstCh = coveredChapters.firstOrNull()
+                    val exactName = firstMat.sourcePdfName ?: "${firstMat.title}.pdf"
+                    val subtitle = when {
+                        coveredChapters.size > 1 ->
+                            "PDF File • Covers Ch ${coveredChapters.joinToString(", ") { it.number.toString() }}"
+                        firstCh != null ->
+                            "PDF File • Chapter ${firstCh.number}: ${firstCh.title}"
+                        else -> "PDF File • ${firstMat.title}"
+                    }
                     SubjectPdfEntry(
-                        id = "matpdf_${mat.id}",
-                        title = mat.title,
-                        subtitle = ch?.let { "Chapter ${it.number}: ${it.title}" } ?: sub.name,
-                        pdfPath = mat.sourcePdfPath.orEmpty(),
-                        fileName = mat.sourcePdfName ?: "${mat.title}.pdf",
-                        chapter = ch
+                        id = "matpdf_${firstMat.id}",
+                        title = exactName,
+                        subtitle = subtitle,
+                        pdfPath = firstMat.sourcePdfPath.orEmpty(),
+                        fileName = exactName,
+                        chapter = firstCh,
+                        isNewAdded = isNewAddedPdf(firstMat.id, firstMat.createdAt) ||
+                            (firstCh != null && isNewAddedPdf(firstCh.id, firstCh.createdAt))
                     )
                 }
             val pyqPdfs = catalog.previousYearPapers
-                .filter { it.subjectId == sub.id && !it.pdfPath.isNullOrBlank() }
+                .filter { pyq ->
+                    pyq.subjectId == sub.id &&
+                        !pyq.pdfPath.isNullOrBlank() &&
+                        com.example.domain.AcademicScopeHelper.matchesInstitutionScope(
+                            pyq.universityId,
+                            pyq.collegeId,
+                            selectedUniversityId,
+                            user.collegeId
+                        )
+                }
                 .map { pyq ->
                     SubjectPdfEntry(
                         id = "pyqpdf_${pyq.id}",
-                        title = pyq.title,
-                        subtitle = "${pyq.year} • ${pyq.examType.replace('_', ' ')}",
+                        title = pyq.pdfFileName ?: pyq.title,
+                        subtitle = "PDF File • ${pyq.year} ${pyq.examType.replace('_', ' ')}",
                         pdfPath = pyq.pdfPath.orEmpty(),
                         fileName = pyq.pdfFileName ?: "${pyq.title}.pdf",
                         chapter = null
@@ -284,195 +345,163 @@ fun StudyLibraryScreen(
         return
     }
 
-    val canvasBg = EnvsBrandPalette.pageCanvas()
-    val headlineColor = EnvsBrandPalette.headlineOnSurface()
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.3f
+    val headlineColor = if (isDarkTheme) Color.White else Color(0xFF0A2563)
+    val romanticPageGradient = if (isDarkTheme) {
+        Brush.verticalGradient(listOf(Color(0xFF0A102E), Color(0xFF1A103C), Color(0xFF0D1B3E)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFFDF2F8), Color(0xFFF3E8FF), Color(0xFFE0F2FE), Color(0xFFFCE7F3)))
+    }
 
-    Column(
+    val chapterCountBySubject = remember(catalog.approvedChapters) {
+        catalog.approvedChapters.groupingBy { it.subjectId }.eachCount()
+    }
+    val qaCountBySubject = remember(catalog.approvedQuestions) {
+        catalog.approvedQuestions.groupingBy { it.subjectId }.eachCount()
+    }
+    val mcqCountForSelected = remember(catalog.approvedQuestions, selectedSubjectId) {
+        catalog.approvedQuestions.count {
+            it.subjectId == selectedSubjectId && it.type.equals("MCQ", ignoreCase = true)
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(canvasBg)
+            .background(romanticPageGradient)
     ) {
-        RoyalNavyCurvedTopBar(
-            title = "Study Library",
-            titleIcon = Icons.AutoMirrored.Filled.MenuBook,
-            onBack = onBackToHome,
-            backTestTag = "study_back_button"
-        ) {
-            if (appPrefs.allowStudentUploads) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.16f),
-                    shape = CircleShape,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    IconButton(
-                        onClick = { showUploadDialog = true },
-                        modifier = Modifier.testTag("student_upload_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.UploadFile,
-                            contentDescription = strings.uploadNotesPdf,
-                            tint = Color.White
+        // Non-interactive romantic ambient floating hearts & orbs behind content
+        RomanticAmbientBackground(
+            isDark = isDarkTheme,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Corner red roses framing lower edges
+        RomanticRoseCornerDecoration(
+            modifier = Modifier
+                .size(104.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-18).dp, y = 12.dp)
+                .graphicsLayer { alpha = if (isDarkTheme) 0.58f else 0.72f }
+        )
+        RomanticRoseCornerDecoration(
+            modifier = Modifier
+                .size(104.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 18.dp, y = 12.dp)
+                .graphicsLayer {
+                    scaleX = -1f
+                    alpha = if (isDarkTheme) 0.58f else 0.72f
+                }
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            RomanticStudyLibraryHeader(
+                allowUploads = appPrefs.allowStudentUploads,
+                uploadContentDescription = strings.uploadNotesPdf,
+                onBack = onBackToHome,
+                onOpenPyq = onOpenPyqPapers,
+                onOpenUpload = { showUploadDialog = true },
+                searchQuery = searchQuery,
+                onSearchChange = { searchQuery = it },
+                showFilterStrip = showFilterStrip,
+                onToggleFilterStrip = { showFilterStrip = !showFilterStrip }
+            )
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Enrolled Semester Dropdown Pill
+                item {
+                    ResponsiveContentFrame {
+                        val primarySemTitle = "My Enrolled Semester (${subjectsForSemester.size} Subjects)"
+                        val secondaryContext = listOfNotNull(
+                            selectedCourse?.let { "${it.code} (${it.name})" },
+                            selectedSemester?.title,
+                            selectedUniversity?.shortCode
+                        ).joinToString(" • ")
+                        RomanticSemesterDropdownPill(
+                            primaryLabel = primarySemTitle,
+                            secondaryLabel = secondaryContext,
+                            isExpanded = showSelectorDialog,
+                            onClick = { showSelectorDialog = true },
+                            modifier = Modifier.padding(horizontal = 14.dp)
                         )
                     }
                 }
-            }
-        }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Search Subject field + Filter button
-            item {
-                ResponsiveContentFrame {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search subject, PDF, or topic...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = EnvsBrandPalette.NavyMid) },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(26.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                focusedBorderColor = EnvsBrandPalette.NavyMid,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("study_search_input")
-                        )
-
-                        Surface(
-                            color = if (showFilterStrip) EnvsBrandPalette.GoldBright else EnvsBrandPalette.NavyDeep,
-                            shape = CircleShape,
-                            border = BorderStroke(1.4.dp, EnvsBrandPalette.GoldBright),
-                            shadowElevation = 4.dp,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            IconButton(
-                                onClick = { showFilterStrip = !showFilterStrip },
-                                modifier = Modifier.testTag("study_filter_toggle")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Toggle Study Filters",
-                                    tint = if (showFilterStrip) EnvsBrandPalette.NavyDeep else Color.White
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Expandable Filter Pills Row (Subjects / PDF Library / Bookmarks / Continue Reading / My Uploads)
-            item {
-                AnimatedVisibility(visible = showFilterStrip || libraryFilter != StudyLibraryFilter.SUBJECTS) {
+                // Prominent 3 Romantic Pill Tabs (Subjects | Bookmarks | Private Notes)
+                item {
                     ResponsiveContentFrame {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            StudyLibraryFilter.entries.forEach { tab ->
-                                FilterChip(
-                                    selected = libraryFilter == tab,
-                                    onClick = { libraryFilter = tab },
-                                    label = { Text(tab.label, maxLines = 1) },
-                                    leadingIcon = {
-                                        val icon = when (tab) {
-                                            StudyLibraryFilter.SUBJECTS -> Icons.AutoMirrored.Filled.MenuBook
-                                            StudyLibraryFilter.PDF_LIBRARY -> Icons.Default.PictureAsPdf
-                                            StudyLibraryFilter.BOOKMARKS -> Icons.Default.Bookmark
-                                            StudyLibraryFilter.RECENT -> Icons.Default.PlayCircle
-                                            StudyLibraryFilter.MY_UPLOADS -> Icons.Default.UploadFile
-                                        }
-                                        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    },
-                                    modifier = Modifier.testTag("study_filter_${tab.name.lowercase()}")
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Course & Semester Selector Pill
-            item {
-                ResponsiveContentFrame {
-                    Surface(
-                        onClick = { showSelectorDialog = true },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp)
-                            .testTag("study_course_semester_selector")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Surface(
-                                color = Color(0xFFE5F0FF),
-                                shape = CircleShape,
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.School,
-                                        contentDescription = null,
-                                        tint = EnvsBrandPalette.NavyMid,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = selectedCourse?.let { "${it.code} (${it.name})" } ?: strings.selectCourse,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = headlineColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = listOfNotNull(selectedSemester?.title, selectedUniversity?.shortCode).joinToString(" • ").ifBlank { strings.selectSemester },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Change Course and Semester",
-                                tint = EnvsBrandPalette.NavyMid
+                            RomanticSubjectTabPill(
+                                label = "Subjects",
+                                selected = libraryFilter == StudyLibraryFilter.SUBJECTS,
+                                iconContent = { AnimatedPageTurnBookIcon(modifier = Modifier.size(18.dp)) },
+                                onClick = { libraryFilter = StudyLibraryFilter.SUBJECTS },
+                                testTag = "study_filter_subjects",
+                                modifier = Modifier.weight(0.95f)
+                            )
+                            RomanticSubjectTabPill(
+                                label = "Bookmarks (${student.bookmarks.size})",
+                                selected = libraryFilter == StudyLibraryFilter.BOOKMARKS,
+                                iconContent = { AnimatedBookmark3DIcon(modifier = Modifier.size(17.dp)) },
+                                onClick = { libraryFilter = StudyLibraryFilter.BOOKMARKS },
+                                testTag = "study_filter_bookmarks",
+                                modifier = Modifier.weight(1.05f)
+                            )
+                            RomanticSubjectTabPill(
+                                label = "Private Notes (${student.myUploads.size})",
+                                selected = libraryFilter == StudyLibraryFilter.MY_UPLOADS,
+                                iconContent = { AnimatedBluePadlockIcon(modifier = Modifier.size(17.dp)) },
+                                onClick = { libraryFilter = StudyLibraryFilter.MY_UPLOADS },
+                                testTag = "study_filter_my_uploads",
+                                modifier = Modifier.weight(1.12f)
                             )
                         }
                     }
                 }
-            }
+
+                // Expandable extra filter strip preserving PDF Library & Continue Reading
+                item {
+                    AnimatedVisibility(
+                        visible = showFilterStrip ||
+                            libraryFilter == StudyLibraryFilter.PDF_LIBRARY ||
+                            libraryFilter == StudyLibraryFilter.RECENT
+                    ) {
+                        ResponsiveContentFrame {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(StudyLibraryFilter.PDF_LIBRARY, StudyLibraryFilter.RECENT).forEach { tab ->
+                                    FilterChip(
+                                        selected = libraryFilter == tab,
+                                        onClick = { libraryFilter = tab },
+                                        label = { Text(tab.label, maxLines = 1) },
+                                        leadingIcon = {
+                                            val icon = when (tab) {
+                                                StudyLibraryFilter.PDF_LIBRARY -> Icons.Default.PictureAsPdf
+                                                else -> Icons.Default.PlayCircle
+                                            }
+                                            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        },
+                                        modifier = Modifier.testTag("study_filter_${tab.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
             when (libraryFilter) {
                 StudyLibraryFilter.BOOKMARKS -> {
@@ -654,7 +683,7 @@ fun StudyLibraryScreen(
                 }
 
                 StudyLibraryFilter.PDF_LIBRARY, StudyLibraryFilter.SUBJECTS -> {
-                    // Subjects Colorful Card Strip (Mockup)
+                    // Prominent Romantic 3D Subject Cards Row
                     item {
                         ResponsiveContentFrame {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -662,19 +691,22 @@ fun StudyLibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    AnimatedFloatingHeartBadge(
+                                        phaseOffset = 0.2f,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Text(
-                                        text = "Subjects",
+                                        text = "Subjects (${subjectsForSemester.size})",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = headlineColor
                                     )
-                                    Text(
-                                        text = "${subjectsForSemester.size} subjects",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    AnimatedFloatingHeartBadge(
+                                        phaseOffset = 1.6f,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
 
@@ -683,22 +715,28 @@ fun StudyLibraryScreen(
                                         EmptyIllustrationCard("No subjects match your search in this semester.")
                                     }
                                 } else {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        itemsIndexed(subjectsForSemester, key = { _, s -> s.id }) { idx, subject ->
-                                            val pdfCount = subjectPdfsBySubjectId[subject.id]?.size ?: 0
-                                            val style = subjectVisualStyleFor(subject.code, subject.name, idx)
-                                            val isSelected = subject.id == selectedSubjectId
-                                            VibrantSubjectCard(
-                                                subject = subject,
-                                                pdfCount = pdfCount,
-                                                gradient = style.gradient,
-                                                icon = style.icon,
-                                                isSelected = isSelected,
-                                                onClick = { selectedSubjectId = subject.id }
-                                            )
+                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                        val computedCardWidth = ((maxWidth - 38.dp) / 2).coerceIn(156.dp, 210.dp)
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            itemsIndexed(subjectsForSemester, key = { _, s -> s.id }) { idx, subject ->
+                                                val pdfCount = subjectPdfsBySubjectId[subject.id]?.size ?: 0
+                                                val chCount = chapterCountBySubject[subject.id] ?: 0
+                                                val qCount = qaCountBySubject[subject.id] ?: 0
+                                                val isSelected = subject.id == selectedSubjectId
+                                                Romantic3DSubjectCard(
+                                                    index = idx,
+                                                    subject = subject,
+                                                    chapterCount = chCount,
+                                                    qaCount = qCount,
+                                                    pdfCount = pdfCount,
+                                                    cardWidth = computedCardWidth,
+                                                    isSelected = isSelected,
+                                                    onClick = { selectedSubjectId = subject.id }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -706,83 +744,51 @@ fun StudyLibraryScreen(
                         }
                     }
 
-                    // Quick Access 2x2 Grid (Chapter-Wise Notes, Important Questions, MCQ Practice, Revision Notes)
-                    if (libraryFilter == StudyLibraryFilter.SUBJECTS) {
+                    // Electromagnetic animated wire bridge separating ENVS & AEC
+                    val hasEnvs = catalog.subjects.any { it.id == "sub_envs_101" }
+                    val hasAec = catalog.subjects.any { it.id == "sub_eng_aec1" }
+                    if (libraryFilter == StudyLibraryFilter.SUBJECTS && hasEnvs && hasAec) {
                         item {
                             ResponsiveContentFrame {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val firstChapterId = chaptersForSubject.firstOrNull()?.id
-                                    Text(
-                                        text = "Quick Access",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = headlineColor
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        StudyQuickAccessCard(
-                                            title = "Chapter-Wise\nNotes",
-                                            icon = Icons.Default.Description,
-                                            iconBg = Color(0xFFE3EEFF),
-                                            iconTint = Color(0xFF1A6AF0),
-                                            headlineColor = headlineColor,
-                                            modifier = Modifier.weight(1f).testTag("study_qa_notes"),
-                                            onClick = {
-                                                if (firstChapterId != null) {
-                                                    requestedReaderTab = ChapterReaderTab.NOTES
-                                                    openedChapterId = firstChapterId
-                                                }
-                                            }
-                                        )
-                                        StudyQuickAccessCard(
-                                            title = "Important\nQuestions",
-                                            icon = Icons.Default.Star,
-                                            iconBg = Color(0xFFFFF3D1),
-                                            iconTint = EnvsBrandPalette.GoldRich,
-                                            headlineColor = headlineColor,
-                                            modifier = Modifier.weight(1f).testTag("study_qa_important"),
-                                            onClick = {
-                                                if (firstChapterId != null) {
-                                                    requestedReaderTab = ChapterReaderTab.IMPORTANT
-                                                    openedChapterId = firstChapterId
-                                                }
-                                            }
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        StudyQuickAccessCard(
-                                            title = "MCQ\nPractice",
-                                            icon = Icons.Default.CheckCircle,
-                                            iconBg = Color(0xFFDCF6E8),
-                                            iconTint = Color(0xFF0E8A4B),
-                                            headlineColor = headlineColor,
-                                            modifier = Modifier.weight(1f).testTag("study_qa_mcq"),
-                                            onClick = {
-                                                if (firstChapterId != null) {
-                                                    requestedReaderTab = ChapterReaderTab.MCQ
-                                                    openedChapterId = firstChapterId
-                                                }
-                                            }
-                                        )
-                                        StudyQuickAccessCard(
-                                            title = "Revision\nNotes",
-                                            icon = Icons.Default.Lightbulb,
-                                            iconBg = Color(0xFFFFF4DC),
-                                            iconTint = Color(0xFFE07A00),
-                                            headlineColor = headlineColor,
-                                            modifier = Modifier.weight(1f).testTag("study_qa_revision"),
-                                            onClick = { showRevisionSheet = true }
-                                        )
-                                    }
-                                }
+                                ElectromagneticEnvsAecBridge(
+                                    envsSelected = selectedSubjectId == "sub_envs_101",
+                                    aecSelected = selectedSubjectId == "sub_eng_aec1",
+                                    onSelectEnvs = { selectedSubjectId = "sub_envs_101" },
+                                    onSelectAec = { selectedSubjectId = "sub_eng_aec1" }
+                                )
+                            }
+                        }
+                    }
+
+                    // Selected Subject Details Panel (Cradled Earth / Subject Emblem + Quote + 2x2 Action Pills)
+                    if (libraryFilter == StudyLibraryFilter.SUBJECTS && selectedSubject != null) {
+                        item {
+                            ResponsiveContentFrame {
+                                val firstChapterId = chaptersForSubject.firstOrNull()?.id
+                                RomanticSubjectDetailsPanel(
+                                    subject = selectedSubject,
+                                    mcqCount = mcqCountForSelected,
+                                    onOpenChapterNotes = {
+                                        if (firstChapterId != null) {
+                                            requestedReaderTab = ChapterReaderTab.NOTES
+                                            openedChapterId = firstChapterId
+                                        }
+                                    },
+                                    onOpenImportantQa = {
+                                        if (firstChapterId != null) {
+                                            requestedReaderTab = ChapterReaderTab.IMPORTANT
+                                            openedChapterId = firstChapterId
+                                        }
+                                    },
+                                    onOpenMcqPractice = {
+                                        if (firstChapterId != null) {
+                                            requestedReaderTab = ChapterReaderTab.MCQ
+                                            openedChapterId = firstChapterId
+                                        }
+                                    },
+                                    onOpenPrevYearPapers = onOpenPyqPapers,
+                                    onOpenRevisionNotes = { showRevisionSheet = true }
+                                )
                             }
                         }
                     }
@@ -910,15 +916,37 @@ fun StudyLibraryScreen(
                                                             )
                                                         }
                                                     }
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            text = pdf.title,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = headlineColor,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
+                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Surface(
+                                                                color = Color(0xFFFFEAE8),
+                                                                shape = RoundedCornerShape(6.dp),
+                                                                border = BorderStroke(0.8.dp, Color(0xFFD93025).copy(alpha = 0.45f))
+                                                            ) {
+                                                                Text(
+                                                                    text = "PDF File",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = Color(0xFFD93025),
+                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                                )
+                                                            }
+                                                            if (pdf.isNewAdded) {
+                                                                NewAddedBadge()
+                                                            }
+                                                            Text(
+                                                                text = pdf.title,
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = headlineColor,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                        }
                                                         Text(
                                                             text = pdf.subtitle,
                                                             style = MaterialTheme.typography.bodySmall,
@@ -1019,17 +1047,20 @@ fun StudyLibraryScreen(
                                 val isDone = student.completions.any { it.chapterId == ch.id }
                                 val chProgress = student.readingProgress.find { it.chapterId == ch.id }
                                 ResponsiveContentFrame {
+                                    val chapterInteraction = remember { MutableInteractionSource() }
                                     Card(
+                                        onClick = {
+                                            requestedReaderTab = ChapterReaderTab.ALL
+                                            openedChapterId = ch.id
+                                        },
+                                        interactionSource = chapterInteraction,
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                         shape = RoundedCornerShape(16.dp),
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 14.dp)
-                                            .clickable {
-                                                requestedReaderTab = ChapterReaderTab.ALL
-                                                openedChapterId = ch.id
-                                            }
+                                            .premiumTouchTilt(interactionSource = chapterInteraction, maxTiltDegrees = 4f, pressedScale = 0.985f)
                                             .testTag("chapter_card_${ch.id}")
                                     ) {
                                         Row(
@@ -1051,18 +1082,78 @@ fun StudyLibraryScreen(
                                                 }
                                             }
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = "Chapter ${ch.number}",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = EnvsBrandPalette.NavyMid
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Chapter ${ch.number}",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = EnvsBrandPalette.NavyMid
+                                                    )
+                                                    if (isNewAddedPdf(ch.id, ch.createdAt)) {
+                                                        NewAddedBadge()
+                                                    }
+                                                }
                                                 Text(
                                                     text = ch.title,
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = headlineColor
                                                 )
+                                                val chapterPdfMaterial = catalog.approvedMaterials.firstOrNull {
+                                                    it.chapterId == ch.id && !it.sourcePdfPath.isNullOrBlank()
+                                                }
+                                                val displayPdfName = ch.sourcePdfName ?: chapterPdfMaterial?.sourcePdfName
+                                                if (!displayPdfName.isNullOrBlank()) {
+                                                    Surface(
+                                                        color = Color(0xFFFFF1F0),
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        border = BorderStroke(0.8.dp, Color(0xFFD93025).copy(alpha = 0.35f)),
+                                                        modifier = Modifier
+                                                            .padding(top = 3.dp)
+                                                            .clickable(enabled = chapterPdfMaterial?.sourcePdfPath != null) {
+                                                                val p = chapterPdfMaterial?.sourcePdfPath
+                                                                if (!p.isNullOrBlank()) {
+                                                                    previewPdfEntry = SubjectPdfEntry(
+                                                                        id = "chap_pdf_${ch.id}",
+                                                                        title = displayPdfName,
+                                                                        subtitle = "Chapter ${ch.number}: ${ch.title}",
+                                                                        pdfPath = p,
+                                                                        fileName = displayPdfName,
+                                                                        chapter = ch
+                                                                    )
+                                                                }
+                                                            }
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.PictureAsPdf,
+                                                                contentDescription = "PDF File",
+                                                                tint = Color(0xFFD93025),
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Text(
+                                                                text = "PDF File",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Color(0xFFD93025)
+                                                            )
+                                                            Text(
+                                                                text = displayPdfName,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = headlineColor,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                                 if (chProgress != null) {
                                                     Text(
                                                         text = "Read ${chProgress.progressPercent}% • Section ${chProgress.lastSectionIndex + 1}",
@@ -1167,6 +1258,7 @@ fun StudyLibraryScreen(
                 }
             }
         }
+    }
     }
 
     previewPdfEntry?.let { entry ->
@@ -1327,6 +1419,7 @@ fun StudyLibraryScreen(
 
 @Composable
 private fun VibrantSubjectCard(
+    index: Int,
     subject: SubjectEntity,
     pdfCount: Int,
     gradient: List<Color>,
@@ -1334,81 +1427,143 @@ private fun VibrantSubjectCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val cardMotion = rememberInfiniteTransition(label = "subject_motion_${subject.id}")
+    val iconFloatY by cardMotion.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2500 + (index % 5) * 260, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "subj_float_${subject.id}"
+    )
+    val iconRock by cardMotion.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200 + (index % 4) * 300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "subj_rock_${subject.id}"
+    )
+    val goldBorderAlpha by cardMotion.animateFloat(
+        initialValue = if (isSelected) 0.72f else 0.35f,
+        targetValue = if (isSelected) 1.0f else 0.62f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "subj_gold_${subject.id}"
+    )
+    val isEnvsOrAec = subject.code.contains("ENV", ignoreCase = true) ||
+        subject.code.contains("AEC", ignoreCase = true) ||
+        subject.name.contains("Environment", ignoreCase = true)
+    val isPhilosophy = subject.name.contains("Philosophy", ignoreCase = true)
+    val cardBorder = BorderStroke(
+        width = if (isSelected) 2.5.dp else if (isEnvsOrAec || isPhilosophy) 1.6.dp else 1.2.dp,
+        color = EnvsBrandPalette.GoldBright.copy(alpha = goldBorderAlpha)
+    )
+
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(18.dp),
-        border = if (isSelected) BorderStroke(2.5.dp, EnvsBrandPalette.GoldBright) else BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-        shadowElevation = if (isSelected) 7.dp else 3.dp,
+        border = cardBorder,
+        shadowElevation = if (isSelected) 9.dp else 4.dp,
         color = Color.Transparent,
         modifier = Modifier
             .width(142.dp)
             .height(176.dp)
+            .staggeredEntrance(index = index, stepDelayMillis = 40)
+            .premiumTouchTilt(interactionSource = interactionSource, maxTiltDegrees = 8f, pressedScale = 0.96f)
             .testTag("subject_card_${subject.id}")
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(gradient))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .diagonalLightSweep(
+                    durationMillis = 4200 + (index % 4) * 350,
+                    peakAlpha = if (isEnvsOrAec || isPhilosophy || isSelected) 0.18f else 0.12f,
+                    tint = Color.White
+                )
         ) {
-            Surface(
-                color = Color.White.copy(alpha = 0.2f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.size(56.dp).align(Alignment.CenterHorizontally)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = subject.name,
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = subject.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subject.code.isNotBlank()) {
-                    Text(
-                        text = "(${subject.code})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFEFF5FF),
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$pdfCount PDFs",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
                 Surface(
-                    color = Color.White,
-                    shape = CircleShape,
-                    modifier = Modifier.size(26.dp)
+                    color = Color.White.copy(alpha = if (isSelected) 0.28f else 0.20f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = if (isEnvsOrAec || isPhilosophy || isSelected) {
+                        BorderStroke(1.dp, EnvsBrandPalette.GoldBright.copy(alpha = 0.55f))
+                    } else {
+                        null
+                    },
+                    modifier = Modifier
+                        .size(56.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .graphicsLayer {
+                            translationY = iconFloatY
+                            rotationZ = if (isEnvsOrAec) iconRock else iconRock * 0.4f
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Open ${subject.name}",
-                            tint = gradient.last(),
-                            modifier = Modifier.size(15.dp)
+                            imageVector = icon,
+                            contentDescription = subject.name,
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp)
                         )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = subject.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subject.code.isNotBlank()) {
+                        Text(
+                            text = "(${subject.code})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFEFF5FF),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$pdfCount PDFs",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Surface(
+                        color = Color.White,
+                        shape = CircleShape,
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Open ${subject.name}",
+                                tint = gradient.last(),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1426,13 +1581,17 @@ private fun StudyQuickAccessCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
         shadowElevation = 2.dp,
-        modifier = modifier.defaultMinSize(minHeight = 68.dp)
+        modifier = modifier
+            .defaultMinSize(minHeight = 68.dp)
+            .premiumTouchTilt(interactionSource = interactionSource, maxTiltDegrees = 5f, pressedScale = 0.97f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
