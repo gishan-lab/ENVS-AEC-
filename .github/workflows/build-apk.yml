@@ -82,39 +82,48 @@ jobs:
 
       - name: Build Debug APK
         env:
-          GRADLE_OPTS: "-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
         run: |
+          set +e
           set -o pipefail
           ./gradlew :app:assembleDebug \
             --no-daemon \
             --no-parallel \
+            --no-build-cache \
             --no-configuration-cache \
             --stacktrace \
             -Dorg.gradle.workers.max=2 \
             2>&1 | tee gradle-build.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo ""
+            echo "================ EXACT ERROR SUMMARY ================"
+            awk '/FAILURE: Build failed|What went wrong:|^\* Exception is:/{flag=1; count=0} flag{print; count++; if (count>=20) flag=0}' gradle-build.log | head -n 60
+            echo "---------------- CAUSED BY / ERRORS -----------------"
+            grep -E "Caused by:|e: |ERROR:|OutOfMemoryError|> Could not|> Execution failed|AAPT:" gradle-build.log | head -n 30
+            echo "====================================================="
+          fi
+          exit "$BUILD_EXIT"
 
       - name: Show exact Gradle error in Annotations on failure
         if: failure()
         run: |
           if [ -f gradle-build.log ]; then
-            ERR_LINES="$(awk '/FAILURE: Build failed|What went wrong:|^\* Exception is:/{flag=1} flag{print; count++} count>=18{exit}' gradle-build.log)"
-            if [ -z "$ERR_LINES" ]; then
-              ERR_LINES="$(grep -E "e: |ERROR:|OutOfMemoryError|> Could not|> Execution failed|Caused by:" gradle-build.log | head -n 15)"
-            fi
-            if [ -z "$ERR_LINES" ]; then
-              ERR_LINES="$(tail -n 20 gradle-build.log)"
+            ERR_LINES="$(awk '/FAILURE: Build failed|What went wrong:|^\* Exception is:/{flag=1; count=0} flag{print; count++; if (count>=12) flag=0}' gradle-build.log | head -n 25)"
+            CAUSED_LINES="$(grep -E "Caused by:|e: |ERROR:|OutOfMemoryError|AAPT:" gradle-build.log | head -n 12)"
+            COMBINED="$(printf "%s\n%s" "$ERR_LINES" "$CAUSED_LINES" | sed '/^[[:space:]]*$/d' | head -n 30)"
+            if [ -z "$COMBINED" ]; then
+              COMBINED="$(tail -n 20 gradle-build.log)"
             fi
             # Escape newlines for GitHub Annotations (visible even when signed out!)
-            SAFE_MSG="${ERR_LINES//'%'/'%25'}"
+            SAFE_MSG="${COMBINED//'%'/'%25'}"
             SAFE_MSG="${SAFE_MSG//$'\n'/'%0A'}"
             SAFE_MSG="${SAFE_MSG//$'\r'/'%0D'}"
             echo "::error title=Gradle Build Error::$SAFE_MSG"
             {
               echo "### Gradle Build Error Summary"
               echo '```'
-              echo "$ERR_LINES"
-              echo "--- LAST 50 LINES ---"
-              tail -n 50 gradle-build.log
+              echo "$COMBINED"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
