@@ -39,6 +39,7 @@ import java.util.*
 
 private enum class AdminSection(val title: String) {
     OVERVIEW("Overview"),
+    CLOUD_USERS("Cloud Users & ₹20"),
     INSTITUTIONS("Institutions"),
     REG_NOTIFICATIONS("Reg. Alerts"),
     HIERARCHY("Hierarchy"),
@@ -173,6 +174,11 @@ fun AdminDashboardScreen(
                     viewModel = viewModel,
                     onNavigateSection = { activeSection = it }
                 )
+                AdminSection.CLOUD_USERS -> {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val regRepo = remember(context) { com.example.data.cloud.RegistrationRepository(context) }
+                    CloudUsersAdminScreen(registrationRepo = regRepo)
+                }
                 AdminSection.INSTITUTIONS -> AdminInstitutionsTab(
                     catalog = catalog,
                     adminState = adminState,

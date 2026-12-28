@@ -31,6 +31,8 @@ import com.example.data.local.*
 import com.example.data.model.AppLanguage
 import com.example.ui.ScholarViewModel
 import com.example.ui.components.CollegeCrestLogo
+import com.example.data.local.IndianConstitutionSeedData
+import com.example.ui.components.ConstitutionHeroCard
 import com.example.ui.components.NewAddedBadge
 import com.example.ui.components.isNewAddedPdf
 import com.example.ui.StudentPrivateState
@@ -269,6 +271,14 @@ fun ChapterReadingScreen(
                             Icon(if (isCompleted) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isCompleted) strings.completedBadge else strings.markCompleted)
+                        }
+                        if (chapter.subjectId == IndianConstitutionSeedData.SUBJECT_ID) {
+                            val subtitle = if (chapter.id == IndianConstitutionSeedData.CHAPTER_1_ID) {
+                                "প্রশ্নোত্তর ১–৫০ • মৌলিক ধারণা, প্রস্তাবনা, অধিকার, কেন্দ্র ও রাজ্য • ৫ পৃষ্ঠা"
+                            } else {
+                                "প্রশ্নোত্তর ৫১–১০০ • উৎস, নাগরিকত্ব, সংসদ, বিচারব্যবস্থা ও সংশোধনী • ৫ পৃষ্ঠা"
+                            }
+                            ConstitutionHeroCard(subtitle = subtitle)
                         }
                         val chapterPdfMat = materials.firstOrNull { !it.sourcePdfPath.isNullOrBlank() }
                         if (chapterPdfMat?.sourcePdfPath != null) {

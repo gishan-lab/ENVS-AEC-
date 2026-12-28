@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AiConversionResult
 import com.example.ai.AiStudyRepository
-import com.example.ai.PlaceholderAiStudyRepository
+import com.example.ai.FirebaseAiStudyRepository
 import com.example.data.local.*
 import com.example.data.model.*
 import com.example.data.repository.OtpDispatch
@@ -2024,7 +2024,7 @@ class ScholarViewModel(
                 val db = ScholarDatabase.getInstance(context)
                 val prefs = PreferencesManager(context)
                 val repo = ScholarRepository(db.scholarDao(), prefs)
-                val aiRepo = PlaceholderAiStudyRepository()
+                val aiRepo = FirebaseAiStudyRepository()
                 return ScholarViewModel(repo, aiRepo) as T
             }
         }

@@ -50,7 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.BreakBreakBreakSeedData
+import com.example.data.local.EnglishLiteratureQaSeedData
+import com.example.data.local.Envs5MarksSeedData
 import com.example.data.local.EnvsCvac01SeedData
+import com.example.data.local.IndianConstitutionSeedData
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -63,10 +66,26 @@ fun isNewAddedPdf(itemId: String, createdAt: Long = 0L): Boolean {
         BreakBreakBreakSeedData.MATERIAL_ID,
         "matpdf_${BreakBreakBreakSeedData.MATERIAL_ID}",
         "chap_pdf_${BreakBreakBreakSeedData.CHAPTER_ID}",
+        EnglishLiteratureQaSeedData.CHAPTER_ID,
+        EnglishLiteratureQaSeedData.MATERIAL_ID,
+        "matpdf_${EnglishLiteratureQaSeedData.MATERIAL_ID}",
+        "chap_pdf_${EnglishLiteratureQaSeedData.CHAPTER_ID}",
         EnvsCvac01SeedData.CHAPTER_ID,
         EnvsCvac01SeedData.MATERIAL_ID,
         "matpdf_${EnvsCvac01SeedData.MATERIAL_ID}",
-        "chap_pdf_${EnvsCvac01SeedData.CHAPTER_ID}"
+        "chap_pdf_${EnvsCvac01SeedData.CHAPTER_ID}",
+        Envs5MarksSeedData.CHAPTER_ID,
+        Envs5MarksSeedData.MATERIAL_ID,
+        "matpdf_${Envs5MarksSeedData.MATERIAL_ID}",
+        "chap_pdf_${Envs5MarksSeedData.CHAPTER_ID}",
+        IndianConstitutionSeedData.CHAPTER_1_ID,
+        IndianConstitutionSeedData.MATERIAL_1_ID,
+        "matpdf_${IndianConstitutionSeedData.MATERIAL_1_ID}",
+        "chap_pdf_${IndianConstitutionSeedData.CHAPTER_1_ID}",
+        IndianConstitutionSeedData.CHAPTER_2_ID,
+        IndianConstitutionSeedData.MATERIAL_2_ID,
+        "matpdf_${IndianConstitutionSeedData.MATERIAL_2_ID}",
+        "chap_pdf_${IndianConstitutionSeedData.CHAPTER_2_ID}"
     )
     if (itemId in explicitNewIds) return true
     if (createdAt <= 0L) return false

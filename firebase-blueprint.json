@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "CloudUserProfile": {
+      "title": "CloudUserProfile",
+      "description": "Authenticated student profile backup stored per Firebase Auth user. PII is strictly isolated to the owning userId.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile document."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student full name (1..80 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional verified Google account email (<=160 chars)."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Optional custom student ID (<=40 chars)."
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional primary subject name (<=80 chars)."
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Optional primary subject code (<=32 chars)."
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "Optional course code such as BA, BSc, BCom (<=24 chars)."
+        },
+        "semesterTitle": {
+          "type": "string",
+          "description": "Optional semester label (<=40 chars)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL (<=500 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "User-saved chapter or study material bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this bookmark."
+        },
+        "title": {
+          "type": "string",
+          "description": "Bookmark display title (1..160 chars)."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional subject or chapter subtitle (<=120 chars)."
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Optional referenced chapter ID (<=128 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "CloudAiNote": {
+      "title": "CloudAiNote",
+      "description": "User-saved Q&A note captured from the 24x7 AI Human assistant.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this saved AI note."
+        },
+        "question": {
+          "type": "string",
+          "description": "Student question text (1..500 chars)."
+        },
+        "answer": {
+          "type": "string",
+          "description": "AI answer text (1..6000 chars)."
+        },
+        "subjectTag": {
+          "type": "string",
+          "description": "Optional subject tag such as ENVS, AEC1, Philosophy (<=40 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "question", "answer", "createdAt", "updatedAt"]
+    },
+    "CloudRegistration": {
+      "title": "CloudRegistration",
+      "description": "Student registration, ₹20 fee proof, salted SHA-256 6-digit unlock code verification, and live usage record. Students access only their own document; Admin (rgazi6184@gmail.com) accesses all records.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this registration document."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student full name (1..80 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account Gmail (<=160 chars)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL (<=500 chars)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional mobile number (<=24 chars)."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Optional student roll or ID (<=40 chars)."
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "Optional course code such as BA, BSc, BCom (<=24 chars)."
+        },
+        "semesterTitle": {
+          "type": "string",
+          "description": "Optional semester title (<=40 chars)."
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional primary subject name (<=80 chars)."
+        },
+        "feeAmount": {
+          "type": "integer",
+          "description": "Registration fee in INR (default 20, immutable by student)."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["PENDING_PAYMENT", "AWAITING_VERIFICATION", "PAID"],
+          "description": "Fee verification state machine."
+        },
+        "utr": {
+          "type": "string",
+          "description": "Optional 8..24 char UPI transaction / UTR reference submitted by student."
+        },
+        "paymentSubmittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when student submitted UTR proof."
+        },
+        "submittedCode": {
+          "type": "string",
+          "description": "Transient 6-digit code submitted by student for hash verification against unlockCodeHash."
+        },
+        "unlockCodeSalt": {
+          "type": "string",
+          "description": "Admin-generated hex salt for SHA-256 verification of the 6-digit code."
+        },
+        "unlockCodeHash": {
+          "type": "string",
+          "description": "Admin-generated lowercase hex SHA-256 hash of '<salt>:<code>'."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when payment was approved or 6-digit code matched."
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "Approving authority ('admin' or 'code_verified' or admin email)."
+        },
+        "completedChapters": {
+          "type": "integer",
+          "description": "Count of completed study chapters synced from device."
+        },
+        "quizAttempts": {
+          "type": "integer",
+          "description": "Count of mock test attempts synced from device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable first registration timestamp."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last seen timestamp in app."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last document modification timestamp."
+        }
+      },
+      "required": ["userId", "displayName", "email", "feeAmount", "paymentStatus", "createdAt", "lastActiveAt", "updatedAt"]
+    },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Owner-editable UPI ID, WhatsApp contact, and ₹20 registration fee settings readable by signed-in users.",
+      "type": "object",
+      "properties": {
+        "ownerUpiId": {
+          "type": "string",
+          "description": "Owner UPI VPA (e.g. name@okaxis) or empty string until configured."
+        },
+        "ownerWhatsApp": {
+          "type": "string",
+          "description": "Optional owner WhatsApp phone digits (<=20 chars)."
+        },
+        "payeeName": {
+          "type": "string",
+          "description": "Payee display name for UPI intent (<=60 chars)."
+        },
+        "feeAmount": {
+          "type": "integer",
+          "description": "One-time registration fee in INR (0..1000, default 20)."
+        },
+        "instructionsNote": {
+          "type": "string",
+          "description": "Optional payment instruction text shown to students (<=300 chars)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when config was last updated by Admin."
+        }
+      },
+      "required": ["ownerUpiId", "feeAmount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserProfile" },
+      "description": "Private student profile backup scoped strictly to the owning Firebase Auth user."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/CloudBookmark" },
+      "description": "Student bookmarks synced per authenticated user."
+    },
+    "/users/{userId}/aiNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/CloudAiNote" },
+      "description": "Saved Q&A notes from the 24x7 AI Human companion."
+    },
+    "/registrations/{userId}": {
+      "schema": { "$ref": "#/entities/CloudRegistration" },
+      "description": "All app users' registration records, ₹20 fee status, UTR proofs, and live usage metrics. Listable only by Admin (rgazi6184@gmail.com)."
+    },
+    "/appConfig/payment": {
+      "schema": { "$ref": "#/entities/PaymentConfig" },
+      "description": "Singleton payment configuration (UPI ID, fee amount, WhatsApp) readable by signed-in users and writable only by Admin (rgazi6184@gmail.com)."
+    }
+  }
+}

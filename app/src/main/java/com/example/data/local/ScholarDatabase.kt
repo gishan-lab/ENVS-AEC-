@@ -1045,12 +1045,15 @@ abstract class ScholarDatabase : RoomDatabase() {
             GeographyIdc1SeedData.seedIfMissing(dao)
             EnglishAec1SeedData.seedIfMissing(dao)
             BreakBreakBreakSeedData.seedIfMissing(dao)
+            EnglishLiteratureQaSeedData.seedIfMissing(dao)
             HistorySeedData.seedIfMissing(dao)
             EducationCc1SeedData.seedIfMissing(dao)
             PhilosophyPdfSeedData.seedIfMissing(dao)
             PoliticalScienceSeedData.seedIfMissing(dao)
             Bangla1stSemSeedData.seedIfMissing(dao)
             EnvsCvac01SeedData.seedIfMissing(dao)
+            Envs5MarksSeedData.seedIfMissing(dao)
+            IndianConstitutionSeedData.seedIfMissing(dao)
             if (dao.getPreviousYearPaperCount() == 0) {
                 dao.insertPreviousYearPapers(defaultPreviousYearPapers())
             }

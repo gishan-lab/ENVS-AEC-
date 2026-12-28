@@ -93,6 +93,8 @@ import androidx.compose.ui.unit.sp
 import com.example.ai.AiChatTurn
 import com.example.ai.AiStudyRepository
 import com.example.ui.AcademicCatalogState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -128,12 +130,20 @@ fun FloatingAiAgentOverlay(
     var inputText by remember { mutableStateOf("") }
     var nextMsgId by remember { mutableStateOf(2L) }
 
-    val initialGreeting = remember(studentName, currentLanguage) {
+    val initialGreeting = remember(studentName, currentLanguage, aiRepository.isLiveAiConnected) {
         val safeName = studentName.ifBlank { if (currentLanguage == "bn") "বন্ধু" else "Student" }
-        if (currentLanguage == "bn") {
-            "নমস্কার $safeName! আমি আপনার ২৪×৭ **ENVS / AEC® AI Human রোবট** 🤖\nযেকোনো প্রশ্ন লিখুন বা আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখুন।\n\n(নোট: লাইভ Gemini AI উত্তরের জন্য Firebase AI Logic প্রয়োজন; এখন নমুনা উত্তর ও আপনার অ্যাপের সংরক্ষিত নোট থেকে সাহায্য করছি।)"
+        if (aiRepository.isLiveAiConnected) {
+            if (currentLanguage == "bn") {
+                "নমস্কার $safeName! আমি আপনার ২৪×৭ **ENVS / AEC® Live AI Human রোবট** 🤖\nযেকোনো প্রশ্ন করুন—পড়াশোনা, ENVS, AEC1, দর্শন, রাষ্ট্রবিজ্ঞান, অঙ্ক, ইংরেজি বা সাধারণ জ্ঞান—আমি সরাসরি লাইভ Gemini AI দিয়ে উত্তর দেব! আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখতে পারেন।"
+            } else {
+                "Hi $safeName! I'm your 24×7 **ENVS / AEC® Live AI Human robot** 🤖\nAsk me anything—study notes, ENVS, AEC1, Philosophy, Political Science, coding, writing, or general questions—and I'll answer live with Gemini AI! Drag me to any side of your screen anytime."
+            }
         } else {
-            "Hi $safeName! I'm your 24×7 **ENVS / AEC® AI Human robot** 🤖\nAsk me anything or drag me to any side of your screen.\n\n(Note: Live Gemini AI answers require Firebase AI Logic; currently using clearly labeled sample responses & your saved app notes.)"
+            if (currentLanguage == "bn") {
+                "নমস্কার $safeName! আমি আপনার ২৪×৭ **ENVS / AEC® AI Human রোবট** 🤖\nযেকোনো প্রশ্ন লিখুন বা আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখুন।\n\n(নোট: লাইভ Gemini AI উত্তরের জন্য Firebase AI Logic প্রয়োজন; এখন নমুনা উত্তর ও আপনার অ্যাপের সংরক্ষিত নোট থেকে সাহায্য করছি।)"
+            } else {
+                "Hi $safeName! I'm your 24×7 **ENVS / AEC® AI Human robot** 🤖\nAsk me anything or drag me to any side of your screen.\n\n(Note: Live Gemini AI answers require Firebase AI Logic; currently using clearly labeled sample responses & your saved app notes.)"
+            }
         }
     }
 
@@ -208,35 +218,70 @@ fun FloatingAiAgentOverlay(
         inputText = ""
         messages.add(AiUiMessage(id = nextMsgId++, isUser = true, text = query))
         isThinking = true
+        val streamingMsgId = nextMsgId++
+        var addedStreamingBubble = false
         scope.launch {
-            val historyTurns = messages.dropLast(1).takeLast(6).map {
+            val historyTurns = messages.dropLast(1).takeLast(8).map {
                 AiChatTurn(isUser = it.isUser, text = it.text)
             }
             val snippets = searchLocalKnowledge(query)
-            val result = aiRepository.askAgent(
-                question = query,
-                history = historyTurns,
-                language = currentLanguage,
-                localKnowledgeSnippets = snippets
-            )
-            isThinking = false
-            result.onSuccess { reply ->
+            var latestReply = ""
+            try {
+                aiRepository.askAgentStream(
+                    question = query,
+                    history = historyTurns,
+                    language = currentLanguage,
+                    localKnowledgeSnippets = snippets
+                ).collect { partial ->
+                    latestReply = partial
+                    if (!addedStreamingBubble) {
+                        isThinking = false
+                        addedStreamingBubble = true
+                        messages.add(
+                            AiUiMessage(
+                                id = streamingMsgId,
+                                isUser = false,
+                                text = partial,
+                                isSample = !aiRepository.isLiveAiConnected
+                            )
+                        )
+                    } else {
+                        val idx = messages.indexOfFirst { it.id == streamingMsgId }
+                        if (idx >= 0) {
+                            messages[idx] = messages[idx].copy(text = partial)
+                        }
+                    }
+                }
+                isThinking = false
+                if (latestReply.isNotBlank() && autoSpeak) {
+                    speakText(latestReply)
+                }
+            } catch (e: TimeoutCancellationException) {
+                isThinking = false
                 messages.add(
                     AiUiMessage(
                         id = nextMsgId++,
                         isUser = false,
-                        text = reply.answerText,
-                        isSample = reply.isSamplePlaceholder
+                        text = if (currentLanguage == "bn") {
+                            "উত্তর আসতে সময় বেশি লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+                        } else {
+                            "Response timed out. Please try again."
+                        },
+                        isSample = false
                     )
                 )
-                if (autoSpeak) speakText(reply.answerText)
-            }.onFailure { err ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
+                isThinking = false
+                val errText = err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Unable to reach AI right now. Please check your internet connection and try again."
                 messages.add(
                     AiUiMessage(
                         id = nextMsgId++,
                         isUser = false,
-                        text = err.localizedMessage ?: "Unable to answer right now. Please try again.",
-                        isSample = true
+                        text = errText,
+                        isSample = false
                     )
                 )
             }

@@ -3,6 +3,8 @@ package com.example.ai
 import com.example.data.local.QuestionEntity
 import com.example.data.local.StudyMaterialEntity
 import com.example.util.ValidatedPdfResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 data class AiConversionResult(
     val material: StudyMaterialEntity,
@@ -53,4 +55,15 @@ interface AiStudyRepository {
         language: String,
         localKnowledgeSnippets: List<Pair<String, String>> = emptyList()
     ): Result<AiAgentReply>
+
+    fun askAgentStream(
+        question: String,
+        history: List<AiChatTurn>,
+        language: String,
+        localKnowledgeSnippets: List<Pair<String, String>> = emptyList()
+    ): Flow<String> = flow {
+        val reply = askAgent(question, history, language, localKnowledgeSnippets).getOrThrow()
+        emit(reply.answerText)
+    }
 }
+

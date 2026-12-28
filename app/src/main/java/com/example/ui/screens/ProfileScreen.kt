@@ -63,6 +63,7 @@ import com.example.security.SecurityUtils
 import com.example.ui.AcademicCatalogState
 import com.example.ui.ScholarViewModel
 import com.example.ui.StudentPrivateState
+import com.example.ui.components.CloudSyncCard
 import com.example.ui.components.BrandAboutCard
 import com.example.ui.components.CollegeBannerImage
 import com.example.ui.components.CollegeCrestLogo
@@ -103,6 +104,7 @@ fun ProfileScreen(
     onOpenNoticeBoard: () -> Unit = {},
     onOpenPyqPapers: () -> Unit = {},
     onOpenVerifyCertificate: () -> Unit = {},
+    onOpenCloudAdmin: (() -> Unit)? = null,
     onBackToHome: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
@@ -716,6 +718,67 @@ fun ProfileScreen(
                         )
                     }
                 }
+
+                if (onOpenCloudAdmin != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF071D4E)),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.5.dp, EnvsBrandPalette.GoldBright),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenCloudAdmin() }
+                            .testTag("profile_open_cloud_admin_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = EnvsBrandPalette.GoldBright,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.AdminPanelSettings,
+                                        contentDescription = "Open Admin Dashboard",
+                                        tint = Color(0xFF071D4E),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (currentLanguage.code == "bn") "অ্যাডমিন ড্যাশবোর্ড (সব ইউজার ও ₹20 ফি)" else "Admin Dashboard (All Users & ₹20 Fees)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = if (currentLanguage.code == "bn") "ইউজার ডিটেইলস, UTR ও ৬ সংখ্যার কোড পাঠান" else "View live users, UTR proofs & send 6-digit codes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFFF4C2)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = EnvsBrandPalette.GoldBright
+                            )
+                        }
+                    }
+                }
+
+                CloudSyncCard(
+                    localUser = user,
+                    bookmarks = student.bookmarks,
+                    courseCode = userCourse?.code ?: "",
+                    semesterTitle = userSemester?.title ?: "",
+                    languageCode = currentLanguage.code
+                )
 
                 // Mockup Primary Account & Settings Menu (Covers all 9 required options cleanly)
                 val reducedMotionSettings = rememberPrefersReducedMotion()

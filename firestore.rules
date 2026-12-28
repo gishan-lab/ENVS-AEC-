@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Hardened Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'rgazi6184@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp && data[field] <= request.time);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPaymentStatus(status) {
+      return status in ['PENDING_PAYMENT', 'AWAITING_VERIFICATION', 'PAID'];
+    }
+
+    function isValidUpiId(upi) {
+      return upi is string && (upi.size() == 0 || (upi.size() <= 80 && upi.matches('^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9.\\-]{2,32}$')));
+    }
+
+    function isValidUnlockCodeMatch() {
+      return ('unlockCodeSalt' in existing()) &&
+             ('unlockCodeHash' in existing()) &&
+             existing().unlockCodeSalt is string &&
+             existing().unlockCodeSalt.size() >= 16 &&
+             existing().unlockCodeHash is string &&
+             existing().unlockCodeHash.matches('^[a-f0-9]{64}$') &&
+             ('submittedCode' in incoming()) &&
+             incoming().submittedCode is string &&
+             incoming().submittedCode.matches('^[0-9]{6}$') &&
+             hashing.sha256((existing().unlockCodeSalt + ':' + incoming().submittedCode).toUtf8()).toHexString().lower() == existing().unlockCodeHash;
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             isValidOptionalString(data, 'email', 160) &&
+             isValidOptionalString(data, 'studentId', 40) &&
+             isValidOptionalString(data, 'subjectName', 80) &&
+             isValidOptionalString(data, 'subjectCode', 32) &&
+             isValidOptionalString(data, 'courseCode', 24) &&
+             isValidOptionalString(data, 'semesterTitle', 40) &&
+             isValidOptionalString(data, 'photoUrl', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 160 &&
+             isValidOptionalString(data, 'subtitle', 120) &&
+             isValidOptionalString(data, 'chapterId', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiNote(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.question is string &&
+             data.question.size() >= 1 &&
+             data.question.size() <= 500 &&
+             data.answer is string &&
+             data.answer.size() >= 1 &&
+             data.answer.size() <= 6000 &&
+             isValidOptionalString(data, 'subjectTag', 40) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRegistrationBase(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.email is string &&
+             data.email.size() >= 3 &&
+             data.email.size() <= 160 &&
+             data.feeAmount is int &&
+             data.feeAmount >= 0 &&
+             data.feeAmount <= 1000 &&
+             isValidPaymentStatus(data.paymentStatus) &&
+             isValidOptionalString(data, 'photoUrl', 500) &&
+             isValidOptionalString(data, 'phone', 24) &&
+             isValidOptionalString(data, 'studentId', 40) &&
+             isValidOptionalString(data, 'courseCode', 24) &&
+             isValidOptionalString(data, 'semesterTitle', 40) &&
+             isValidOptionalString(data, 'subjectName', 80) &&
+             isValidOptionalString(data, 'utr', 24) &&
+             isValidOptionalString(data, 'submittedCode', 6) &&
+             isValidOptionalString(data, 'unlockCodeSalt', 64) &&
+             isValidOptionalString(data, 'unlockCodeHash', 64) &&
+             isValidOptionalString(data, 'approvedBy', 160) &&
+             isValidOptionalIntRange(data, 'completedChapters', 0, 10000) &&
+             isValidOptionalIntRange(data, 'quizAttempts', 0, 10000) &&
+             isValidOptionalTimestamp(data, 'paymentSubmittedAt') &&
+             isValidOptionalTimestamp(data, 'approvedAt') &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.lastActiveAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentConfig(data) {
+      return isValidUpiId(data.ownerUpiId) &&
+             data.feeAmount is int &&
+             data.feeAmount >= 0 &&
+             data.feeAmount <= 1000 &&
+             isValidOptionalString(data, 'ownerWhatsApp', 20) &&
+             isValidOptionalString(data, 'payeeName', 60) &&
+             isValidOptionalString(data, 'instructionsNote', 300) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // ---------- Private User Profile Backup (PII isolated to owner) ----------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'studentId',
+                         'subjectName', 'subjectCode', 'courseCode',
+                         'semesterTitle', 'photoUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'studentId', 'subjectName',
+                         'subjectCode', 'courseCode', 'semesterTitle',
+                         'photoUrl', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---------- User-Scoped Bookmarks Subcollection ----------
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subtitle', 'chapterId', 'createdAt', 'updatedAt']) &&
+                         isValidBookmark(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidBookmark(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'chapterId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      // ---------- User-Scoped Saved AI Human Notes Subcollection ----------
+      match /aiNotes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().keys().hasAll(['userId', 'question', 'answer', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'question', 'answer', 'subjectTag', 'createdAt', 'updatedAt']) &&
+                         isValidAiNote(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         isValidAiNote(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'subjectTag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+    }
+
+    // ---------- Registration, ₹20 Fee Verification & Live User Directory ----------
+    match /registrations/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'feeAmount',
+                         'paymentStatus', 'createdAt', 'lastActiveAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'phone',
+                         'studentId', 'courseCode', 'semesterTitle', 'subjectName',
+                         'feeAmount', 'paymentStatus', 'utr', 'paymentSubmittedAt',
+                         'submittedCode', 'unlockCodeSalt', 'unlockCodeHash',
+                         'approvedAt', 'approvedBy', 'completedChapters',
+                         'quizAttempts', 'createdAt', 'lastActiveAt', 'updatedAt'
+                       ]) &&
+                       isValidRegistrationBase(incoming(), userId) &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().paymentStatus == 'PENDING_PAYMENT' &&
+                           incoming().email == request.auth.token.email &&
+                           !('utr' in incoming()) &&
+                           !('paymentSubmittedAt' in incoming()) &&
+                           !('submittedCode' in incoming()) &&
+                           !('unlockCodeSalt' in incoming()) &&
+                           !('unlockCodeHash' in incoming()) &&
+                           !('approvedAt' in incoming()) &&
+                           !('approvedBy' in incoming())
+                         )
+                       );
+
+      allow update: if isValidId(userId) &&
+                       isValidRegistrationBase(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Admin full control over approval, 6-digit hash, fee metadata
+                         isAdmin() ||
+                         (
+                           isOwner(userId) && (
+                             // Case 1: Profile & live study activity update (cannot alter payment/code fields)
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'displayName', 'photoUrl', 'phone', 'studentId',
+                               'courseCode', 'semesterTitle', 'subjectName',
+                               'completedChapters', 'quizAttempts', 'lastActiveAt', 'updatedAt'
+                             ]) ||
+                             // Case 2: Submit UTR transaction proof (only while not yet PAID)
+                             (
+                               existing().paymentStatus != 'PAID' &&
+                               incoming().paymentStatus == 'AWAITING_VERIFICATION' &&
+                               ('utr' in incoming()) &&
+                               incoming().utr is string &&
+                               incoming().utr.matches('^[a-zA-Z0-9]{8,24}$') &&
+                               ('paymentSubmittedAt' in incoming()) &&
+                               isValidTimestamp(incoming().paymentSubmittedAt) &&
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'utr', 'phone', 'paymentStatus', 'paymentSubmittedAt',
+                                 'lastActiveAt', 'updatedAt'
+                               ])
+                             ) ||
+                             // Case 3: Redeem 6-digit unlock code verified against salted SHA-256 hash
+                             (
+                               existing().paymentStatus != 'PAID' &&
+                               incoming().paymentStatus == 'PAID' &&
+                               isValidUnlockCodeMatch() &&
+                               ('approvedAt' in incoming()) &&
+                               isValidTimestamp(incoming().approvedAt) &&
+                               incoming().approvedBy == 'code_verified' &&
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'submittedCode', 'paymentStatus', 'approvedAt',
+                                 'approvedBy', 'lastActiveAt', 'updatedAt'
+                               ])
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---------- Global Payment Settings (readable by signed-in users, editable only by Admin) ----------
+    match /appConfig/payment {
+      allow get: if isSignedIn();
+      allow list, delete: if false;
+
+      allow create, update: if isAdmin() &&
+                               incoming().keys().hasAll(['ownerUpiId', 'feeAmount', 'updatedAt']) &&
+                               incoming().keys().hasOnly([
+                                 'ownerUpiId', 'ownerWhatsApp', 'payeeName',
+                                 'feeAmount', 'instructionsNote', 'updatedAt'
+                               ]) &&
+                               isValidPaymentConfig(incoming());
+    }
+  }
+}

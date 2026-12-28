@@ -37,6 +37,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
+import com.example.ai.configureAppCheck
+import com.example.data.cloud.PAYMENT_STATUS_PAID
+import com.example.data.cloud.PaymentConfig
+import com.example.data.cloud.RegistrationRepository
+import com.example.data.cloud.isAdminOwnerEmail
 import com.example.data.model.UserRole
 import com.example.network.WelcomeMessageTemplates
 import com.example.ui.ScholarViewModel
@@ -51,6 +56,12 @@ import com.example.util.LocalAppStrings
 import com.example.util.LocalAuthStrings
 import com.example.util.authStringsFor
 import com.example.util.stringsFor
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_STUDY = "study"
@@ -62,6 +73,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             val viewModel: ScholarViewModel = viewModel(
@@ -142,6 +154,122 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             } else {
+                                val context = androidx.compose.ui.platform.LocalContext.current
+                                val registrationRepo = remember(context) { RegistrationRepository(context) }
+                                var firebaseUser by remember {
+                                    mutableStateOf(try { Firebase.auth.currentUser } catch (_: Exception) { null })
+                                }
+                                DisposableEffect(Unit) {
+                                    val listener = FirebaseAuth.AuthStateListener { auth ->
+                                        firebaseUser = auth.currentUser
+                                    }
+                                    val auth = try { Firebase.auth } catch (_: Exception) { null }
+                                    auth?.addAuthStateListener(listener)
+                                    onDispose { auth?.removeAuthStateListener(listener) }
+                                }
+
+                                val isCloudAdmin = firebaseUser != null &&
+                                    isAdminOwnerEmail(firebaseUser?.email) &&
+                                    (firebaseUser?.isEmailVerified == true)
+
+                                var cloudRegistration by remember(firebaseUser?.uid) {
+                                    mutableStateOf<com.example.data.cloud.CloudRegistration?>(null)
+                                }
+                                var paymentConfig by remember { mutableStateOf(PaymentConfig()) }
+                                var isLoadingRegistration by remember(firebaseUser?.uid) {
+                                    mutableStateOf(firebaseUser != null)
+                                }
+                                var showCloudAdmin by remember { mutableStateOf(false) }
+
+                                val userCourseCode = remember(catalog.courses, user.courseId) {
+                                    catalog.courses.find { it.id == user.courseId }?.code.orEmpty()
+                                }
+                                val userSemesterTitle = remember(catalog.semesters, user.semesterId) {
+                                    catalog.semesters.find { it.id == user.semesterId }?.title.orEmpty()
+                                }
+
+                                LaunchedEffect(firebaseUser?.uid, user.id) {
+                                    val fb = firebaseUser
+                                    if (fb == null) {
+                                        cloudRegistration = null
+                                        isLoadingRegistration = false
+                                        return@LaunchedEffect
+                                    }
+                                    isLoadingRegistration = true
+                                    launch {
+                                        registrationRepo.observePaymentConfig()
+                                            .catch { /* fallback default */ }
+                                            .collect { paymentConfig = it }
+                                    }
+                                    launch {
+                                        registrationRepo.ensureRegistrationRecord(
+                                            displayName = user.fullName,
+                                            phone = user.phone,
+                                            studentId = user.studentId,
+                                            courseCode = userCourseCode,
+                                            semesterTitle = userSemesterTitle,
+                                            subjectName = user.subjectName,
+                                            completedChapters = studentState.completions.size,
+                                            quizAttempts = studentState.attempts.size
+                                        )
+                                    }
+                                    launch {
+                                        registrationRepo.observeMyRegistration(fb.uid)
+                                            .catch { err ->
+                                                if (err is CancellationException) throw err
+                                                isLoadingRegistration = false
+                                            }
+                                            .collect { reg ->
+                                                cloudRegistration = reg
+                                                isLoadingRegistration = false
+                                            }
+                                    }
+                                }
+
+                                // Sync live study activity stats to owner's Firestore database
+                                LaunchedEffect(
+                                    firebaseUser?.uid,
+                                    studentState.completions.size,
+                                    studentState.attempts.size,
+                                    cloudRegistration?.paymentStatus
+                                ) {
+                                    val fb = firebaseUser
+                                    if (fb != null && cloudRegistration != null) {
+                                        registrationRepo.updateActivityStats(
+                                            completedChapters = studentState.completions.size,
+                                            quizAttempts = studentState.attempts.size,
+                                            studentId = user.studentId,
+                                            courseCode = userCourseCode,
+                                            semesterTitle = userSemesterTitle,
+                                            subjectName = user.subjectName,
+                                            phone = user.phone
+                                        )
+                                    }
+                                }
+
+                                val isRegistrationUnlocked = isCloudAdmin ||
+                                    (cloudRegistration?.paymentStatus == PAYMENT_STATUS_PAID)
+
+                                if (showCloudAdmin && isCloudAdmin) {
+                                    CloudUsersAdminScreen(
+                                        registrationRepo = registrationRepo,
+                                        onBack = { showCloudAdmin = false }
+                                    )
+                                } else if (!isRegistrationUnlocked) {
+                                    RegistrationPaymentGateScreen(
+                                        localUser = user,
+                                        firebaseUser = firebaseUser,
+                                        registration = cloudRegistration,
+                                        paymentConfig = paymentConfig,
+                                        isLoadingRegistration = isLoadingRegistration,
+                                        branding = branding,
+                                        languageCode = preferences.language.code,
+                                        registrationRepo = registrationRepo,
+                                        onBackToLocalAuth = { viewModel.logout() },
+                                        onAdminBypass = { /* state reacts automatically */ },
+                                        onUnlocked = { /* state reacts automatically */ }
+                                    )
+                                } else {
                                 val navController = rememberNavController()
                                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                                 val currentRoute = navBackStackEntry?.destination?.route
@@ -487,11 +615,13 @@ class MainActivity : ComponentActivity() {
                                                     onOpenNoticeBoard = { showNoticeBoard = true },
                                                     onOpenPyqPapers = { showPyqPapers = true },
                                                     onOpenVerifyCertificate = { verifyCertificateId = "" },
+                                                    onOpenCloudAdmin = if (isCloudAdmin) ({ showCloudAdmin = true }) else null,
                                                     onBackToHome = { navigateToTab(ROUTE_HOME) }
                                                 )
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }
