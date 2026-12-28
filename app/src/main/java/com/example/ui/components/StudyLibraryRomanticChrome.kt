@@ -176,14 +176,14 @@ fun RomanticStudyLibraryHeader(
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "ENVS / ",
+                                    text = "Edu",
                                     fontSize = 19.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                     letterSpacing = 0.5.sp
                                 )
                                 Text(
-                                    text = "AEC®",
+                                    text = "Nova®",
                                     fontSize = 19.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = NeonGold,

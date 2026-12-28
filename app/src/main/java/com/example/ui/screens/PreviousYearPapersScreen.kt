@@ -510,7 +510,7 @@ private fun PyqPaperDetailView(
                                 ).getOrNull()
                                 if (file != null) {
                                     pendingSaveFile = file
-                                    savePdfLauncher.launch("ENVS_AEC_${paper.year}_Paper.pdf")
+                                    savePdfLauncher.launch("EduNova_${paper.year}_Paper.pdf")
                                 }
                             }
                         },

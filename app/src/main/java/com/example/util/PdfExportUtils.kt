@@ -321,7 +321,7 @@ object PdfExportUtils {
         val headerRect = RectF(58f, 52f, width - 58f, 128f)
         canvas.drawRoundRect(headerRect, 14f, 14f, navyFill)
 
-        // Draw official ENVS / AEC® logo inside left of header preserving exact proportions
+        // Draw official EduNova® logo inside left of header preserving exact proportions
         val crestBitmap = runCatching {
             BitmapFactory.decodeResource(context.resources, R.drawable.img_envs_aec_logo_full)
         }.getOrNull()
@@ -485,7 +485,7 @@ object PdfExportUtils {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         canvas.drawText(
-            "Digital platform merit certificate issued for ENVS / AEC® coursework. Does not constitute an official university degree transcript.",
+            "Digital platform merit certificate issued for EduNova® coursework. Does not constitute an official university degree transcript.",
             width / 2f,
             height - 46f,
             centerAlignPaint

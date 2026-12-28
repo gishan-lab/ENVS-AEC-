@@ -69,15 +69,22 @@ const UAC_CSS = `
       width: 100%;
       max-width: 440px;
       border-radius: 26px;
-      padding: 1.6px;
-      background: linear-gradient(145deg, #FFEE9C 0%, #F7C331 40%, #2463EB 78%, #D99800 100%);
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      padding: 2px;
+      background: linear-gradient(135deg, #FFEE9C 0%, #F7C331 28%, #FF3E9D 54%, #38BDF8 78%, #FFEE9C 100%);
+      background-size: 260% 260%;
+      animation: luxHoloShift 5.6s linear infinite;
+      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.50), 0 0 28px rgba(247, 195, 49, 0.22);
     }
     .uac-gate-inner {
-      border-radius: 24.5px;
+      border-radius: 24px;
       padding: 20px 18px 22px;
       background: linear-gradient(180deg, #FFFFFF 0%, #F4F7FF 100%);
       color: #0C1B3A;
+      position: relative;
+      overflow: hidden;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .uac-gate-card { animation: none !important; }
     }
     body.dark .uac-gate-inner {
       background: linear-gradient(180deg, #0F1D3A 0%, #0A142B 100%);

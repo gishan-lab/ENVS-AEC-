@@ -249,7 +249,7 @@ fun CertificatePreviewDialog(
                 }
 
                 Text(
-                    text = "Digital platform merit certificate for ENVS / AEC® coursework. Does not constitute an official university degree transcript.",
+                    text = "Digital platform merit certificate for EduNova® coursework. Does not constitute an official university degree transcript.",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF7A8599),
                     textAlign = TextAlign.Center

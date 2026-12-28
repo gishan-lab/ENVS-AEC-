@@ -268,7 +268,7 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // =========================================================
-                // 1. ROMANTIC NEON ENVS / AEC® HEADER (Crest + Neon Hearts)
+                // 1. ROMANTIC NEON EduNova® HEADER (Crest + Neon Hearts)
                 // =========================================================
                 Box(
                     modifier = Modifier
@@ -465,7 +465,7 @@ fun AuthScreen(
                             }
                         }
 
-                        // Brand Row: Glowing Education Crest + ENVS / AEC® + Learn • Practice • Achieve
+                        // Brand Row: Glowing Education Crest + EduNova® + Learn • Practice • Achieve
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -508,10 +508,10 @@ fun AuthScreen(
                                 Text(
                                     text = buildAnnotatedString {
                                         withStyle(SpanStyle(color = Color.White)) {
-                                            append("ENVS / ")
+                                            append("Edu")
                                         }
                                         withStyle(SpanStyle(color = goldAccent)) {
-                                            append("AEC®")
+                                            append("Nova®")
                                         }
                                     },
                                     style = MaterialTheme.typography.headlineSmall.copy(

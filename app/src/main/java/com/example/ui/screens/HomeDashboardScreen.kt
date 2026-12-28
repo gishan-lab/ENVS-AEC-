@@ -34,12 +34,15 @@ import com.example.ui.components.ContinueLearningBanner
 import com.example.ui.components.DashboardFeatureGrid
 import com.example.ui.components.DashboardSkeletonPlaceholder
 import com.example.ui.components.DashboardStatsRow
+import com.example.ui.components.FloatingAmbientSparkles
 import com.example.ui.components.HomeRecentActivityItem
 import com.example.ui.components.LatestNoticesAndPerformanceRow
+import com.example.ui.components.LiveStudyMomentumCard
 import com.example.ui.components.RomanticAmbientBackground
 import com.example.ui.components.RomanticRoseCornerDecoration
 import com.example.ui.components.RomanticStudentProfileCard
 import com.example.ui.components.computeDashboardPerformance
+import com.example.ui.components.computeLast7DayActivityLevels
 import com.example.ui.components.computeMonthlyStreakStats
 import com.example.util.LocalAppStrings
 import java.text.SimpleDateFormat
@@ -259,6 +262,13 @@ fun HomeDashboardScreen(
     val performanceStats = remember(student.attempts) {
         computeDashboardPerformance(student.attempts)
     }
+    val weeklyActivityLevels = remember(student.history, student.completions, student.attempts) {
+        computeLast7DayActivityLevels(
+            student.history.map { it.timestamp } +
+                student.completions.map { it.completedAt } +
+                student.attempts.map { it.completedAt }
+        )
+    }
 
     val scopedNotices = remember(catalog.collegeNotices, user.universityId, user.collegeId) {
         catalog.collegeNotices
@@ -332,12 +342,20 @@ fun HomeDashboardScreen(
         ) {
             item(key = "home_header_and_profile") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    AnimatedDashboardHeader(
-                        branding = branding,
-                        unreadCount = unreadCount,
-                        onNotificationsClick = { showNotifications = true },
-                        onSettingsClick = onNavigateToProfile
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AnimatedDashboardHeader(
+                            branding = branding,
+                            unreadCount = unreadCount,
+                            onNotificationsClick = { showNotifications = true },
+                            onSettingsClick = onNavigateToProfile
+                        )
+                        FloatingAmbientSparkles(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(108.dp)
+                                .align(Alignment.TopCenter)
+                        )
+                    }
                     ResponsiveHomeSectionContainer {
                         RomanticStudentProfileCard(
                             user = user,
@@ -378,6 +396,22 @@ fun HomeDashboardScreen(
                                 }
                             },
                             modifier = Modifier.offset(y = (-8).dp)
+                        )
+                    }
+                }
+
+                item(key = "home_momentum_gauge") {
+                    ResponsiveHomeSectionContainer {
+                        LiveStudyMomentumCard(
+                            completionPercent = progressSummary.completionPercent,
+                            completedChapters = progressSummary.completedChapters,
+                            totalChapters = progressSummary.totalChapters,
+                            streakDays = streakStats.currentStreak,
+                            totalAttempts = student.attempts.size,
+                            weeklyActivityCounts = weeklyActivityLevels,
+                            isDark = appPrefs.isDarkMode,
+                            onClick = onNavigateToHistory,
+                            modifier = Modifier.testTag("home_study_momentum_card")
                         )
                     }
                 }

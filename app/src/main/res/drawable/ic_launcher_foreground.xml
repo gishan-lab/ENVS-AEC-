@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:gravity="center"
-        android:drawable="@drawable/img_envs_aec_logo_mark" />
+        android:drawable="@drawable/ic_edunova_launcher_fg"
+        android:gravity="center" />
 </layer-list>

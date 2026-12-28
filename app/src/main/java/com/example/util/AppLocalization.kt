@@ -60,7 +60,7 @@ data class AppStrings(
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     AppLanguage.ENGLISH -> AppStrings(
-        appName = "ENVS / AEC®",
+        appName = "EduNova®",
         tagline = "Smart Learning Platform",
         navHome = "Home",
         navStudy = "Study",
@@ -115,7 +115,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     )
 
     AppLanguage.BENGALI -> AppStrings(
-        appName = "ENVS / AEC®",
+        appName = "EduNova®",
         tagline = "কলেজ ও বিশ্ববিদ্যালয় শিক্ষা প্ল্যাটফর্ম",
         navHome = "হোম",
         navStudy = "পড়াশোনা",
@@ -170,7 +170,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     )
 
     AppLanguage.HINDI -> AppStrings(
-        appName = "ENVS / AEC®",
+        appName = "EduNova®",
         tagline = "कॉलेज और विश्वविद्यालय शिक्षण मंच",
         navHome = "होम",
         navStudy = "अध्ययन",

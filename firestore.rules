@@ -22,6 +22,18 @@ service cloud.firestore {
              request.auth.token.email == 'rgazi6184@gmail.com';
     }
 
+    function isNotBlockedHelplineAuth() {
+      return !('email' in request.auth.token) ||
+             !(request.auth.token.email is string) ||
+             request.auth.token.email.lower() != 'rahulgazi844@gmail.com';
+    }
+
+    function isNotBlockedHelplineData(data) {
+      return !('email' in data) ||
+             !(data.email is string) ||
+             data.email.lower() != 'rahulgazi844@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -58,17 +70,36 @@ service cloud.firestore {
       return upi is string && (upi.size() == 0 || (upi.size() <= 80 && upi.matches('^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9.\\-]{2,32}$')));
     }
 
-    function isValidUnlockCodeMatch() {
-      return ('unlockCodeSalt' in existing()) &&
-             ('unlockCodeHash' in existing()) &&
-             existing().unlockCodeSalt is string &&
-             existing().unlockCodeSalt.size() >= 16 &&
-             existing().unlockCodeHash is string &&
-             existing().unlockCodeHash.matches('^[a-f0-9]{64}$') &&
+    function matchesSaltedSha256(salt, hash, submittedCode) {
+      return salt is string &&
+             salt.size() >= 16 &&
+             hash is string &&
+             hash.matches('^[a-f0-9]{64}$') &&
+             submittedCode is string &&
+             submittedCode.matches('^[0-9]{6}$') &&
+             hashing.sha256((salt + ':' + submittedCode).toUtf8()).toHexString().lower() == hash;
+    }
+
+    function isValidMasterSecretCodeMatch() {
+      return exists(/databases/$(database)/documents/appConfig/payment) &&
              ('submittedCode' in incoming()) &&
-             incoming().submittedCode is string &&
-             incoming().submittedCode.matches('^[0-9]{6}$') &&
-             hashing.sha256((existing().unlockCodeSalt + ':' + incoming().submittedCode).toUtf8()).toHexString().lower() == existing().unlockCodeHash;
+             ('secretCodeSalt' in get(/databases/$(database)/documents/appConfig/payment).data) &&
+             ('secretCodeHash' in get(/databases/$(database)/documents/appConfig/payment).data) &&
+             matchesSaltedSha256(
+               get(/databases/$(database)/documents/appConfig/payment).data.secretCodeSalt,
+               get(/databases/$(database)/documents/appConfig/payment).data.secretCodeHash,
+               incoming().submittedCode
+             );
+    }
+
+    function isValidUnlockCodeMatch() {
+      return (
+               ('unlockCodeSalt' in existing()) &&
+               ('unlockCodeHash' in existing()) &&
+               ('submittedCode' in incoming()) &&
+               matchesSaltedSha256(existing().unlockCodeSalt, existing().unlockCodeHash, incoming().submittedCode)
+             ) ||
+             isValidMasterSecretCodeMatch();
     }
 
     // ---------- Validation Blueprints ----------
@@ -156,6 +187,8 @@ service cloud.firestore {
              isValidOptionalString(data, 'ownerWhatsApp', 20) &&
              isValidOptionalString(data, 'payeeName', 60) &&
              isValidOptionalString(data, 'instructionsNote', 300) &&
+             isValidOptionalString(data, 'secretCodeSalt', 64) &&
+             isValidOptionalString(data, 'secretCodeHash', 64) &&
              isValidTimestamp(data.updatedAt);
     }
 
@@ -165,6 +198,8 @@ service cloud.firestore {
       allow list: if false;
 
       allow create: if isOwner(userId) &&
+                       isNotBlockedHelplineAuth() &&
+                       isNotBlockedHelplineData(incoming()) &&
                        isValidId(userId) &&
                        incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly([
@@ -175,6 +210,8 @@ service cloud.firestore {
                        isValidUserProfile(incoming(), userId);
 
       allow update: if isOwner(userId) &&
+                       isNotBlockedHelplineAuth() &&
+                       isNotBlockedHelplineData(incoming()) &&
                        isValidId(userId) &&
                        isValidUserProfile(incoming(), userId) &&
                        incoming().userId == existing().userId &&
@@ -236,6 +273,8 @@ service cloud.firestore {
       allow list: if isAdmin();
 
       allow create: if isValidId(userId) &&
+                       isNotBlockedHelplineAuth() &&
+                       isNotBlockedHelplineData(incoming()) &&
                        incoming().keys().hasAll([
                          'userId', 'displayName', 'email', 'feeAmount',
                          'paymentStatus', 'createdAt', 'lastActiveAt', 'updatedAt'
@@ -266,20 +305,24 @@ service cloud.firestore {
                        );
 
       allow update: if isValidId(userId) &&
-                       isValidRegistrationBase(incoming(), userId) &&
+                       isNotBlockedHelplineAuth() &&
+                       isNotBlockedHelplineData(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        (
                          // Admin full control over approval, 6-digit hash, fee metadata
-                         isAdmin() ||
+                         (isAdmin() && isValidRegistrationBase(incoming(), userId)) ||
                          (
                            isOwner(userId) && (
                              // Case 1: Profile & live study activity update (cannot alter payment/code fields)
-                             incoming().diff(existing()).affectedKeys().hasOnly([
-                               'displayName', 'photoUrl', 'phone', 'studentId',
-                               'courseCode', 'semesterTitle', 'subjectName',
-                               'completedChapters', 'quizAttempts', 'lastActiveAt', 'updatedAt'
-                             ]) ||
+                             (
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'displayName', 'photoUrl', 'phone', 'studentId',
+                                 'courseCode', 'semesterTitle', 'subjectName',
+                                 'completedChapters', 'quizAttempts', 'lastActiveAt', 'updatedAt'
+                               ]) &&
+                               isValidRegistrationBase(incoming(), userId)
+                             ) ||
                              // Case 2: Submit UTR transaction proof (only while not yet PAID)
                              (
                                existing().paymentStatus != 'PAID' &&
@@ -287,25 +330,30 @@ service cloud.firestore {
                                ('utr' in incoming()) &&
                                incoming().utr is string &&
                                incoming().utr.matches('^[a-zA-Z0-9]{8,24}$') &&
+                               isValidOptionalString(incoming(), 'phone', 24) &&
                                ('paymentSubmittedAt' in incoming()) &&
                                isValidTimestamp(incoming().paymentSubmittedAt) &&
+                               isValidTimestamp(incoming().lastActiveAt) &&
+                               isValidTimestamp(incoming().updatedAt) &&
                                incoming().diff(existing()).affectedKeys().hasOnly([
                                  'utr', 'phone', 'paymentStatus', 'paymentSubmittedAt',
                                  'lastActiveAt', 'updatedAt'
                                ])
                              ) ||
-                             // Case 3: Redeem 6-digit unlock code verified against salted SHA-256 hash
+                             // Case 3: Redeem 6-digit unlock/secret code verified against salted SHA-256 hash
                              (
                                existing().paymentStatus != 'PAID' &&
                                incoming().paymentStatus == 'PAID' &&
-                               isValidUnlockCodeMatch() &&
-                               ('approvedAt' in incoming()) &&
-                               isValidTimestamp(incoming().approvedAt) &&
-                               incoming().approvedBy == 'code_verified' &&
                                incoming().diff(existing()).affectedKeys().hasOnly([
                                  'submittedCode', 'paymentStatus', 'approvedAt',
                                  'approvedBy', 'lastActiveAt', 'updatedAt'
-                               ])
+                               ]) &&
+                               ('approvedAt' in incoming()) &&
+                               isValidTimestamp(incoming().approvedAt) &&
+                               isValidTimestamp(incoming().lastActiveAt) &&
+                               isValidTimestamp(incoming().updatedAt) &&
+                               incoming().approvedBy in ['code_verified', 'free_code_verified'] &&
+                               isValidUnlockCodeMatch()
                              )
                            )
                          )
@@ -323,7 +371,8 @@ service cloud.firestore {
                                incoming().keys().hasAll(['ownerUpiId', 'feeAmount', 'updatedAt']) &&
                                incoming().keys().hasOnly([
                                  'ownerUpiId', 'ownerWhatsApp', 'payeeName',
-                                 'feeAmount', 'instructionsNote', 'updatedAt'
+                                 'feeAmount', 'instructionsNote', 'secretCodeSalt',
+                                 'secretCodeHash', 'updatedAt'
                                ]) &&
                                isValidPaymentConfig(incoming());
     }

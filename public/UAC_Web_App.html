@@ -2350,6 +2350,239 @@
       border: 1px solid rgba(255, 238, 156, 0.32);
     }
 
+
+    /* === LUXURY MOTION PACK v2 (ZERO-BLOAT PURE CSS + SVG) === */
+    @keyframes luxHoloShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes luxSpecularSweep {
+      0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+      18% { opacity: 0.55; }
+      42% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+      100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+    }
+    @keyframes luxBarWave {
+      0%, 100% { transform: scaleY(0.92); filter: brightness(1); }
+      50% { transform: scaleY(1.08); filter: brightness(1.22); }
+    }
+    @keyframes luxAuroraDrift {
+      0%, 100% { transform: translate3d(-4%, -3%, 0) scale(1); }
+      50% { transform: translate3d(5%, 4%, 0) scale(1.09); }
+    }
+    @keyframes luxOrbitGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.36), 0 12px 30px rgba(6, 25, 71, 0.32); }
+      50% { box-shadow: 0 0 22px 2px rgba(247, 195, 49, 0.38), 0 14px 36px rgba(6, 25, 71, 0.44); }
+    }
+    @keyframes luxPulseDot {
+      0% { transform: scale(1); opacity: 0.85; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes luxFloatStar {
+      0%, 100% { transform: translateY(0) scale(0.92) rotate(0deg); opacity: 0.45; }
+      50% { transform: translateY(-6px) scale(1.18) rotate(12deg); opacity: 1; }
+    }
+    .ref-header-wrap {
+      overflow: hidden;
+    }
+    .ref-header-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      width: 46%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 246, 196, 0.20) 50%, transparent 100%);
+      animation: luxSpecularSweep 6.4s ease-in-out infinite;
+    }
+    .ref-crest-reveal {
+      animation: luxOrbitGlow 3.8s ease-in-out infinite;
+      border-radius: 50%;
+    }
+    .lux-momentum-border {
+      padding: 1.8px;
+      border-radius: 22px;
+      background: linear-gradient(125deg, #FFEE9C, #F59E0B, #FF3E9D, #38BDF8, #2563EB, #4ADE80, #FFEE9C);
+      background-size: 280% 280%;
+      animation: luxHoloShift 5.8s linear infinite;
+      box-shadow: 0 12px 30px rgba(6, 25, 71, 0.26);
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    }
+    .lux-momentum-border:hover {
+      transform: translateY(-2px) scale(1.008);
+      box-shadow: 0 16px 36px rgba(14, 52, 138, 0.34);
+    }
+    .lux-momentum-border:active {
+      transform: scale(0.975);
+    }
+    .lux-momentum-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20.5px;
+      background: linear-gradient(145deg, #051640 0%, #0A2770 55%, #16144A 100%);
+      color: #FFFFFF;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+    .lux-momentum-aurora {
+      position: absolute;
+      inset: -30%;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(56, 189, 248, 0.28), transparent 44%),
+        radial-gradient(circle at 82% 28%, rgba(168, 85, 247, 0.25), transparent 46%),
+        radial-gradient(circle at 52% 85%, rgba(250, 204, 21, 0.20), transparent 42%);
+      animation: luxAuroraDrift 11s ease-in-out infinite;
+    }
+    .lux-momentum-sheen {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 44%;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.14), transparent);
+      animation: luxSpecularSweep 5.6s ease-in-out infinite;
+    }
+    .lux-star-abs {
+      position: absolute;
+      pointer-events: none;
+      color: #FFEE9C;
+      font-size: 11px;
+      animation: luxFloatStar 3.2s ease-in-out infinite;
+      z-index: 1;
+    }
+    .lux-ring-wrap {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+    .lux-ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .lux-ring-pct {
+      font-size: 17px;
+      font-weight: 900;
+      color: #FFFFFF;
+      line-height: 1.05;
+    }
+    .lux-ring-lbl {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #FFE89C;
+      letter-spacing: 0.9px;
+      margin-top: 2px;
+    }
+    .lux-live-dot {
+      position: relative;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ADE80;
+      display: inline-block;
+      margin-right: 4px;
+    }
+    .lux-live-dot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: #4ADE80;
+      animation: luxPulseDot 1.6s ease-out infinite;
+    }
+    .lux-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 30px;
+      margin-top: 5px;
+      position: relative;
+      z-index: 2;
+    }
+    .lux-bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+      height: 100%;
+    }
+    .lux-bar {
+      width: 68%;
+      min-height: 4px;
+      border-radius: 4px;
+      transform-origin: bottom center;
+      animation: luxBarWave 2.6s ease-in-out infinite;
+    }
+    .lux-bar-day {
+      font-size: 8px;
+      font-weight: 800;
+      line-height: 1;
+      color: #93C5FD;
+    }
+    .lux-bar-day.today { color: #FFEE9C; }
+    .lux-streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 900;
+      background: rgba(255, 140, 43, 0.25);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      color: #FFF4C2;
+      flex-shrink: 0;
+    }
+    .ref-stat-card,
+    .ref-feat-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+      will-change: transform;
+    }
+    .ref-stat-card:hover,
+    .ref-feat-card:hover {
+      transform: translateY(-3px) scale(1.02) !important;
+      box-shadow: 0 10px 22px rgba(14, 52, 138, 0.16) !important;
+    }
+    .ref-stat-card:active,
+    .ref-feat-card:active {
+      transform: scale(0.955) !important;
+    }
+    .ref-continue-banner::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(90deg, transparent, rgba(255, 240, 170, 0.18), transparent);
+      animation: luxSpecularSweep 7s ease-in-out infinite 1.4s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lux-momentum-border,
+      .lux-momentum-aurora,
+      .lux-momentum-sheen,
+      .lux-bar,
+      .lux-star-abs,
+      .lux-live-dot::after,
+      .ref-header-wrap::after,
+      .ref-continue-banner::after,
+      .ref-crest-reveal {
+        animation: none !important;
+      }
+    }
+  
   
     /* === UAC ₹50 REGISTRATION PAYMENT GATE === */
     .uac-gate-wrap {
@@ -2369,15 +2602,22 @@
       width: 100%;
       max-width: 440px;
       border-radius: 26px;
-      padding: 1.6px;
-      background: linear-gradient(145deg, #FFEE9C 0%, #F7C331 40%, #2463EB 78%, #D99800 100%);
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      padding: 2px;
+      background: linear-gradient(135deg, #FFEE9C 0%, #F7C331 28%, #FF3E9D 54%, #38BDF8 78%, #FFEE9C 100%);
+      background-size: 260% 260%;
+      animation: luxHoloShift 5.6s linear infinite;
+      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.50), 0 0 28px rgba(247, 195, 49, 0.22);
     }
     .uac-gate-inner {
-      border-radius: 24.5px;
+      border-radius: 24px;
       padding: 20px 18px 22px;
       background: linear-gradient(180deg, #FFFFFF 0%, #F4F7FF 100%);
       color: #0C1B3A;
+      position: relative;
+      overflow: hidden;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .uac-gate-card { animation: none !important; }
     }
     body.dark .uac-gate-inner {
       background: linear-gradient(180deg, #0F1D3A 0%, #0A142B 100%);
@@ -2969,7 +3209,7 @@
 
 
     // ==================== UAC ₹50 REGISTRATION FEE GATE ====================
-    const UAC_DEFAULT_CONFIG = {"appName":"UAC","feeAmount":50,"currency":"INR","ownerUpiId":"","ownerWhatsApp":"","adminPinSalt":"","adminPinHash":"","syncStamp":"2026-12-27T16:16:50.302Z"};
+    const UAC_DEFAULT_CONFIG = {"appName":"UAC","feeAmount":50,"currency":"INR","ownerUpiId":"","ownerWhatsApp":"","adminPinSalt":"","adminPinHash":"","syncStamp":"2026-12-28T09:40:34.408Z"};
 
     function uacGetConfig() {
       const saved = (store && store.uacConfig && typeof store.uacConfig === "object") ? store.uacConfig : {};
@@ -4201,6 +4441,39 @@
       const displayUniv = instSummary.univName || "All Recognized Universities";
       const displayCollege = instSummary.collegeName || "Open College Platform";
       const displayCourseSem = (course?.code || "UG/PG") + " • " + (sem?.title || "1st Semester");
+      const momDaySyms = ["S","M","T","W","T","F","S"];
+      const momCounts = [0,0,0,0,0,0,0];
+      const momLabels = [];
+      const momToday = new Date(); momToday.setHours(0,0,0,0);
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(momToday.getTime() - i * 86400000);
+        momLabels.push(momDaySyms[dt.getDay()]);
+      }
+      const allMomTs = [];
+      (d.history || []).forEach(h => { if (h && h.ts) allMomTs.push(Number(h.ts)); else if (h && h.timestamp) allMomTs.push(Number(h.timestamp)); });
+      (d.attempts || []).forEach(a => { if (a && a.completedAt) allMomTs.push(Number(a.completedAt)); else if (a && a.ts) allMomTs.push(Number(a.ts)); });
+      allMomTs.forEach(ts => {
+        if (!ts || isNaN(ts)) return;
+        const diffDays = Math.floor((momToday.getTime() - new Date(ts).setHours(0,0,0,0)) / 86400000);
+        if (diffDays >= 0 && diffDays <= 6) momCounts[6 - diffDays]++;
+      });
+      const momMax = Math.max(1, ...momCounts);
+      const momCirc = 2 * Math.PI * 30;
+      const momOffset = momCirc * (1 - Math.max(0, Math.min(100, pct)) / 100);
+      const momTipDeg = -90 + (Math.max(0, Math.min(100, pct)) / 100) * 360;
+      const momTipRad = (momTipDeg * Math.PI) / 180;
+      const momTipX = 39 + 30 * Math.cos(momTipRad);
+      const momTipY = 39 + 30 * Math.sin(momTipRad);
+      const momBarsHtml = momCounts.map((cnt, idx) => {
+        const hPct = cnt > 0 ? Math.max(28, Math.round((cnt / momMax) * 100)) : 16;
+        const isToday = idx === 6;
+        const bg = isToday && cnt > 0
+          ? "linear-gradient(180deg,#FFEE9C,#FF8C2B)"
+          : cnt > 0
+            ? "linear-gradient(180deg,#4ADE80,#38BDF8)"
+            : "linear-gradient(180deg,rgba(255,255,255,0.28),rgba(255,255,255,0.12))";
+        return `<div class="lux-bar-col"><div class="lux-bar" style="height:${Math.round(hPct * 0.2)}px;background:${bg};animation-delay:${(idx * 0.18).toFixed(2)}s;"></div><span class="lux-bar-day ${isToday ? "today" : ""}">${momLabels[idx]}</span></div>`;
+      }).join("");
 
       const features = [
         { k: "study", title: "Study<br/>Materials", bg: "linear-gradient(155deg,#EFF6FF,#BFDBFE)", onclick: "ui.studyFilter='subjects';goTab('study')" },
@@ -4291,6 +4564,50 @@
               <div class="ref-stat-val" data-count-target="${streak}" data-count-suffix="">${animateProgressOnEntry ? "0" : String(streak)}</div>
               <div class="ref-stat-lbl">Day Streak</div>
             </button>
+          </div>
+
+          <div class="lux-momentum-border" role="button" tabindex="0" aria-label="View Study Momentum & Progress" onclick="goTab('history')">
+            <div class="lux-momentum-card">
+              <div class="lux-momentum-aurora" aria-hidden="true"></div>
+              <div class="lux-momentum-sheen" aria-hidden="true"></div>
+              <span class="lux-star-abs" style="top:8px;right:18px;animation-delay:0.2s;" aria-hidden="true">✦</span>
+              <span class="lux-star-abs" style="bottom:10px;left:34%;font-size:9px;color:#7DD3FC;animation-delay:1.4s;" aria-hidden="true">✧</span>
+              <div class="lux-ring-wrap">
+                <svg viewBox="0 0 78 78" width="78" height="78" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="luxRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#38BDF8"/>
+                      <stop offset="45%" stop-color="#4ADE80"/>
+                      <stop offset="78%" stop-color="#FFEE9C"/>
+                      <stop offset="100%" stop-color="#FF7EC3"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="39" cy="39" r="30" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7.5"/>
+                  <circle cx="39" cy="39" r="30" fill="none" stroke="url(#luxRingGrad)" stroke-width="7.5" stroke-linecap="round"
+                    stroke-dasharray="${momCirc.toFixed(1)}" stroke-dashoffset="${momOffset.toFixed(1)}"
+                    transform="rotate(-90 39 39)" style="transition:stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1);"/>
+                  ${pct > 0 ? `<circle cx="${momTipX.toFixed(1)}" cy="${momTipY.toFixed(1)}" r="5.5" fill="rgba(255,238,156,0.45)"/><circle cx="${momTipX.toFixed(1)}" cy="${momTipY.toFixed(1)}" r="2.8" fill="#FFFFFF"/>` : ""}
+                </svg>
+                <div class="lux-ring-center">
+                  <span class="lux-ring-pct">${pct}%</span>
+                  <span class="lux-ring-lbl">DONE</span>
+                </div>
+              </div>
+              <div style="flex:1;min-width:0;position:relative;z-index:2;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <div style="font-size:13.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    <span class="lux-live-dot" aria-hidden="true"></span>Study Momentum
+                  </div>
+                  <span class="lux-streak-pill">🔥 ${streak}d</span>
+                </div>
+                <div style="font-size:10.5px;color:#DCEBFF;margin-top:2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  ${doneChaps}/${totalChaps} chapters • ${(d.attempts || []).length} tests taken
+                </div>
+                <div class="lux-bars" aria-label="Last 7 days study activity">
+                  ${momBarsHtml}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="ref-feat-grid-8">

@@ -500,7 +500,7 @@ fun AnimatedDashboardHeader(
                         scaleY = crestScale
                     }
             ) {
-                // Rotating jewel-gold halo framing the official ENVS / AEC® crest
+                // Rotating jewel-gold halo framing the official EduNova® crest
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(60.dp)
@@ -541,14 +541,14 @@ fun AnimatedDashboardHeader(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "ENVS / ",
+                            text = "Edu",
                             style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             maxLines = 1
                         )
                         Text(
-                            text = "AEC®",
+                            text = "Nova®",
                             style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFFFD84D),

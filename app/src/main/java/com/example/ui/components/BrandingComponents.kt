@@ -63,9 +63,11 @@ fun CollegeCrestLogo(
                 Modifier
                     .clip(shape)
                     .border(2.dp, MaterialTheme.colorScheme.secondary, shape)
-                    .background(Color(0xFF04175E))
+                    .background(Color.White)
             } else {
-                Modifier.clip(shape)
+                Modifier
+                    .clip(shape)
+                    .background(Color.White)
             }
         )
 
@@ -106,7 +108,9 @@ fun CollegeCrestLogo(
                     ),
                     contentDescription = BrandConstants.LOGO_CONTENT_DESC,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(size * 0.08f)
                 )
             }
         }

@@ -1068,6 +1068,9 @@ class ScholarRepository(
             if (cleanEmail != null && !SecurityUtils.isValidEmail(cleanEmail)) {
                 return Result.failure(IllegalArgumentException("Please enter a valid Gmail or email address."))
             }
+            if (com.example.data.cloud.isBlockedHelplineEmail(cleanEmail)) {
+                return Result.failure(IllegalArgumentException("This Gmail (${com.example.data.cloud.HELPLINE_EMAIL}) is reserved for the EduNova® Helpline and cannot be used to register or log in."))
+            }
             if (cleanPhone != null && !SecurityUtils.isValidPhone(cleanPhone)) {
                 return Result.failure(IllegalArgumentException("Please enter a valid 10–15 digit mobile number."))
             }
@@ -1130,6 +1133,9 @@ class ScholarRepository(
     suspend fun login(identifier: String, password: String, requiredRole: UserRole? = null): Result<UserEntity> {
         return try {
             val trimmed = identifier.trim()
+            if (com.example.data.cloud.isBlockedHelplineEmail(trimmed)) {
+                return Result.failure(SecurityException("This Gmail (${com.example.data.cloud.HELPLINE_EMAIL}) is reserved for the EduNova® Helpline and cannot be used to log in."))
+            }
             val normalized = if (trimmed.contains("@")) trimmed else SecurityUtils.normalizePhone(trimmed).ifBlank { trimmed }
             val user = dao.findUserByIdentifier(normalized)
                 ?: return Result.failure(IllegalArgumentException("Account not found for the entered Gmail or mobile number."))
@@ -1164,6 +1170,11 @@ class ScholarRepository(
 
     suspend fun findRecoveryQuestion(identifier: String): Result<Pair<String, String>> {
         val trimmed = identifier.trim()
+        if (com.example.data.cloud.isBlockedHelplineEmail(trimmed)) {
+            return Result.failure(
+                IllegalArgumentException("rahulgazi844@gmail.com is reserved strictly for helpline support and cannot be used to log in or recover accounts.")
+            )
+        }
         val normalized = if (trimmed.contains("@")) trimmed else SecurityUtils.normalizePhone(trimmed).ifBlank { trimmed }
         val user = dao.findUserByIdentifier(normalized)
             ?: return Result.failure(IllegalArgumentException("No account matched that Gmail or mobile number."))
@@ -1411,7 +1422,7 @@ class ScholarRepository(
                         userId = userId,
                         badgeKey = "first_chapter",
                         title = "First Chapter Scholar",
-                        description = "Completed your first syllabus chapter on ENVS / AEC®.",
+                        description = "Completed your first syllabus chapter on EduNova®.",
                         xpPoints = 30
                     )
                 )
@@ -2251,7 +2262,7 @@ class ScholarRepository(
             val current = dao.getBrandingSettings() ?: BrandingSettingsEntity()
             val prev = current.previousLogoPath
             if (prev == null && current.activeLogoPath == null) {
-                return Result.failure(IllegalStateException("Already displaying the official ENVS / AEC® logo."))
+                return Result.failure(IllegalStateException("Already displaying the official EduNova® logo."))
             }
             dao.upsertBrandingSettings(
                 current.copy(
@@ -2278,7 +2289,7 @@ class ScholarRepository(
                     updatedAt = System.currentTimeMillis()
                 )
             )
-            logAction(admin.id, admin.fullName, "BRANDING", "Restored official ENVS / AEC® logo.", false)
+            logAction(admin.id, admin.fullName, "BRANDING", "Restored official EduNova® logo.", false)
             Result.success(Unit)
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -2586,6 +2597,9 @@ class ScholarRepository(
             if (cleanEmail != null && !SecurityUtils.isValidEmail(cleanEmail)) {
                 return Result.failure(IllegalArgumentException("Please enter a valid email address."))
             }
+            if (com.example.data.cloud.isBlockedHelplineEmail(cleanEmail)) {
+                return Result.failure(IllegalArgumentException("This Gmail (${com.example.data.cloud.HELPLINE_EMAIL}) is reserved for the EduNova® Helpline and cannot be used to register or log in."))
+            }
             if (cleanPhone != null && !SecurityUtils.isValidPhone(cleanPhone)) {
                 return Result.failure(IllegalArgumentException("Please enter a valid 10–15 digit mobile number."))
             }
@@ -2861,7 +2875,7 @@ class ScholarRepository(
                             id = "notif_${UUID.randomUUID().toString().take(8)}",
                             userId = sug.suggestedByUserId,
                             title = "Institution Verified",
-                            body = "$finalName has been verified and added to ENVS / AEC®.",
+                            body = "$finalName has been verified and added to EduNova®.",
                             type = "APPROVAL"
                         )
                     )

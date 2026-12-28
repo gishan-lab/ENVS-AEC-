@@ -134,15 +134,15 @@ fun FloatingAiAgentOverlay(
         val safeName = studentName.ifBlank { if (currentLanguage == "bn") "বন্ধু" else "Student" }
         if (aiRepository.isLiveAiConnected) {
             if (currentLanguage == "bn") {
-                "নমস্কার $safeName! আমি আপনার ২৪×৭ **ENVS / AEC® Live AI Human রোবট** 🤖\nযেকোনো প্রশ্ন করুন—পড়াশোনা, ENVS, AEC1, দর্শন, রাষ্ট্রবিজ্ঞান, অঙ্ক, ইংরেজি বা সাধারণ জ্ঞান—আমি সরাসরি লাইভ Gemini AI দিয়ে উত্তর দেব! আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখতে পারেন।"
+                "নমস্কার $safeName! আমি আপনার ২৪×৭ **EduNova® Live AI Human রোবট** 🤖\nযেকোনো প্রশ্ন করুন—পড়াশোনা, ENVS, AEC1, দর্শন, রাষ্ট্রবিজ্ঞান, অঙ্ক, ইংরেজি বা সাধারণ জ্ঞান—আমি সরাসরি লাইভ Gemini AI দিয়ে উত্তর দেব! আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখতে পারেন।"
             } else {
-                "Hi $safeName! I'm your 24×7 **ENVS / AEC® Live AI Human robot** 🤖\nAsk me anything—study notes, ENVS, AEC1, Philosophy, Political Science, coding, writing, or general questions—and I'll answer live with Gemini AI! Drag me to any side of your screen anytime."
+                "Hi $safeName! I'm your 24×7 **EduNova® Live AI Human robot** 🤖\nAsk me anything—study notes, ENVS, AEC1, Philosophy, Political Science, coding, writing, or general questions—and I'll answer live with Gemini AI! Drag me to any side of your screen anytime."
             }
         } else {
             if (currentLanguage == "bn") {
-                "নমস্কার $safeName! আমি আপনার ২৪×৭ **ENVS / AEC® AI Human রোবট** 🤖\nযেকোনো প্রশ্ন লিখুন বা আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখুন।\n\n(নোট: লাইভ Gemini AI উত্তরের জন্য Firebase AI Logic প্রয়োজন; এখন নমুনা উত্তর ও আপনার অ্যাপের সংরক্ষিত নোট থেকে সাহায্য করছি।)"
+                "নমস্কার $safeName! আমি আপনার ২৪×৭ **EduNova® AI Human রোবট** 🤖\nযেকোনো প্রশ্ন লিখুন বা আমাকে স্ক্রিনের যেকোনো পাশে টেনে সরিয়ে রাখুন।\n\n(নোট: লাইভ Gemini AI উত্তরের জন্য Firebase AI Logic প্রয়োজন; এখন নমুনা উত্তর ও আপনার অ্যাপের সংরক্ষিত নোট থেকে সাহায্য করছি।)"
             } else {
-                "Hi $safeName! I'm your 24×7 **ENVS / AEC® AI Human robot** 🤖\nAsk me anything or drag me to any side of your screen.\n\n(Note: Live Gemini AI answers require Firebase AI Logic; currently using clearly labeled sample responses & your saved app notes.)"
+                "Hi $safeName! I'm your 24×7 **EduNova® AI Human robot** 🤖\nAsk me anything or drag me to any side of your screen.\n\n(Note: Live Gemini AI answers require Firebase AI Logic; currently using clearly labeled sample responses & your saved app notes.)"
             }
         }
     }

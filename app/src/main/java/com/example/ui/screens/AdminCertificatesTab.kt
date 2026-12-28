@@ -140,7 +140,7 @@ fun AdminCertificatesTab(
                         color = Color(0xFFF7C331)
                     )
                     Button(
-                        onClick = { exportReportLauncher.launch("ENVS_AEC_Certificate_Report.pdf") },
+                        onClick = { exportReportLauncher.launch("EduNova_Certificate_Report.pdf") },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7C331), contentColor = Color(0xFF071D4E)),
                         modifier = Modifier.fillMaxWidth().testTag("admin_export_cert_report_btn")
                     ) {
@@ -437,7 +437,7 @@ fun AdminCertificatesTab(
             certSettings = certSettings,
             onDownloadPdf = {
                 pendingSaveCert = cert
-                saveSingleCertLauncher.launch("ENVS_AEC_Certificate_${cert.id}.pdf")
+                saveSingleCertLauncher.launch("EduNova_Certificate_${cert.id}.pdf")
             },
             onShare = {},
             onVerifyClick = { previewCert = null },

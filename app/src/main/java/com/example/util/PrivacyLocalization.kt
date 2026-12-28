@@ -82,7 +82,7 @@ fun privacyStringsFor(language: AppLanguage): PrivacyStrings = when (language) {
             "Public sharing requires appropriate Super Admin approval."
         ),
         importantNoticeTitle = "Important Notice",
-        importantNoticeBody = "ENVS / AEC® is designed to support students in their academic learning. We aim to maintain a safe, respectful and privacy-conscious learning environment.",
+        importantNoticeBody = "EduNova® is designed to support students in their academic learning. We aim to maintain a safe, respectful and privacy-conscious learning environment.",
         controlsHeader = "PRIVACY CONTROLS",
         ctrlPrivacyPolicyTitle = "View Privacy Policy",
         ctrlPrivacyPolicyDesc = "Read full data handling & storage details",
@@ -145,7 +145,7 @@ fun privacyStringsFor(language: AppLanguage): PrivacyStrings = when (language) {
             "সর্বজনীনভাবে শেয়ার করার জন্য উপযুক্ত অনুমোদন প্রয়োজন।"
         ),
         importantNoticeTitle = "গুরুত্বপূর্ণ বিজ্ঞপ্তি (Important Notice)",
-        importantNoticeBody = "ENVS / AEC® শিক্ষার্থীদের একাডেমিক শিক্ষায় সহায়তা করার জন্য তৈরি। আমরা একটি নিরাপদ, সম্মানজনক এবং গোপনীয়তা-সচেতন শিক্ষার পরিবেশ বজায় রাখতে প্রতিশ্রুতিবদ্ধ।",
+        importantNoticeBody = "EduNova® শিক্ষার্থীদের একাডেমিক শিক্ষায় সহায়তা করার জন্য তৈরি। আমরা একটি নিরাপদ, সম্মানজনক এবং গোপনীয়তা-সচেতন শিক্ষার পরিবেশ বজায় রাখতে প্রতিশ্রুতিবদ্ধ।",
         controlsHeader = "গোপনীয়তা নিয়ন্ত্রণ (PRIVACY CONTROLS)",
         ctrlPrivacyPolicyTitle = "গোপনীয়তা নীতি দেখুন",
         ctrlPrivacyPolicyDesc = "সম্পূর্ণ তথ্য সুরক্ষা ও সংরক্ষণ বিবরণ পড়ুন",
@@ -208,7 +208,7 @@ fun privacyStringsFor(language: AppLanguage): PrivacyStrings = when (language) {
             "सार्वजनिक साझाकरण के लिए उचित प्रशासनिक अनुमोदन आवश्यक है।"
         ),
         importantNoticeTitle = "महत्वपूर्ण सूचना (Important Notice)",
-        importantNoticeBody = "ENVS / AEC® छात्रों को उनकी शैक्षणिक शिक्षा में सहायता करने के लिए बनाया गया है। हम एक सुरक्षित, सम्मानजनक और गोपनीयता-सचेत शिक्षण वातावरण बनाए रखने का लक्ष्य रखते हैं।",
+        importantNoticeBody = "EduNova® छात्रों को उनकी शैक्षणिक शिक्षा में सहायता करने के लिए बनाया गया है। हम एक सुरक्षित, सम्मानजनक और गोपनीयता-सचेत शिक्षण वातावरण बनाए रखने का लक्ष्य रखते हैं।",
         controlsHeader = "गोपनीयता नियंत्रण (PRIVACY CONTROLS)",
         ctrlPrivacyPolicyTitle = "गोपनीयता नीति देखें",
         ctrlPrivacyPolicyDesc = "डेटा सुरक्षा और संग्रहण विवरण पढ़ें",

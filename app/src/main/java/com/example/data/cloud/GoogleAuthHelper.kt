@@ -67,8 +67,16 @@ fun attemptAutoSignIn(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                val result = Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                if (isBlockedHelplineEmail(result.user?.email)) {
+                    withContext(NonCancellable) {
+                        runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+                        Firebase.auth.signOut()
+                    }
+                    onUnauthenticated()
+                } else {
+                    onAuthSuccess()
+                }
             } else {
                 onUnauthenticated()
             }
@@ -110,8 +118,16 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                val result = Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                if (isBlockedHelplineEmail(result.user?.email)) {
+                    withContext(NonCancellable) {
+                        runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+                        Firebase.auth.signOut()
+                    }
+                    onAuthError("This Gmail ($HELPLINE_EMAIL) is reserved for the EduNova® Helpline and cannot be used to log in.")
+                } else {
+                    onAuthSuccess()
+                }
             } else {
                 onAuthError("Unexpected credential type returned.")
             }

@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.data.cloud.*
+import com.example.ui.components.AuroraConstellationBackdrop
 import com.example.ui.components.EnvsBrandPalette
+import com.example.ui.components.PulseOrbitPill
 import com.example.ui.components.ResponsiveContentFrame
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -275,10 +277,10 @@ fun CloudUsersAdminScreen(
                     Card(
                         shape = RoundedCornerShape(22.dp),
                         border = BorderStroke(1.5.dp, EnvsBrandPalette.GoldBright.copy(alpha = 0.7f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
@@ -286,31 +288,50 @@ fun CloudUsersAdminScreen(
                                         listOf(Color(0xFF061A4C), Color(0xFF10358B))
                                     )
                                 )
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            AuroraConstellationBackdrop(
+                                modifier = Modifier.matchParentSize(),
+                                intensity = 0.85f
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column {
-                                    Text(
-                                        "Live App Users & Fees",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        "Auto-synced from every installed APK",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFFFF4C2)
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = EnvsBrandPalette.GoldBright
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                "Live App Users & Fees",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White
+                                            )
+                                            PulseOrbitPill(
+                                                label = "LIVE DB",
+                                                dotColor = Color(0xFF4ADE80),
+                                                backgroundColor = Color(0xFF14532D).copy(alpha = 0.7f),
+                                                contentColor = Color(0xFFDCFCE7)
+                                            )
+                                        }
+                                        Text(
+                                            "Auto-synced from every installed APK",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFFFF4C2)
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = EnvsBrandPalette.GoldBright
+                                    ) {
                                     Text(
                                         text = "₹$totalCollected",
                                         style = MaterialTheme.typography.titleMedium,
@@ -321,14 +342,15 @@ fun CloudUsersAdminScreen(
                                 }
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                AdminKpiTile("Total", totalCount.toString(), Color(0xFF93C5FD), Modifier.weight(1f))
-                                AdminKpiTile("Paid", paidCount.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
-                                AdminKpiTile("Awaiting", awaitingCount.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
-                                AdminKpiTile("Pending", pendingCount.toString(), Color(0xFFFCA5A5), Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    AdminKpiTile("Total", totalCount.toString(), Color(0xFF93C5FD), Modifier.weight(1f))
+                                    AdminKpiTile("Paid", paidCount.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
+                                    AdminKpiTile("Awaiting", awaitingCount.toString(), Color(0xFFFBBF24), Modifier.weight(1f))
+                                    AdminKpiTile("Pending", pendingCount.toString(), Color(0xFFFCA5A5), Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -553,14 +575,15 @@ fun CloudUsersAdminScreen(
         val emailBody = """
             Hello ${user.displayName},
 
-            Your ₹${user.feeAmount} registration payment for ENVS/AEC® has been verified!
+            Your EduNova® registration has been approved!
 
-            Your 6-digit unlock code is: $code
+            Your 6-digit unlock secret code is: $code
 
-            Open the ENVS/AEC® app, enter this 6-digit code, and tap "Verify Code & Unlock App" to enter.
+            Open the EduNova® app, enter this 6-digit code, and tap "Verify Code & Unlock App" to enter.
 
+            Helpline: $HELPLINE_EMAIL
             Regards,
-            ENVS/AEC® Admin
+            EduNova® Admin
         """.trimIndent()
 
         AlertDialog(
@@ -603,7 +626,7 @@ fun CloudUsersAdminScreen(
                         onClick = {
                             val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("mailto:${user.email}")
-                                putExtra(Intent.EXTRA_SUBJECT, "ENVS/AEC® Registration Code: $code")
+                                putExtra(Intent.EXTRA_SUBJECT, "EduNova® Registration Secret Code: $code")
                                 putExtra(Intent.EXTRA_TEXT, emailBody)
                             }
                             runCatching {
@@ -627,7 +650,7 @@ fun CloudUsersAdminScreen(
                         OutlinedButton(
                             onClick = {
                                 val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cb.setPrimaryClip(ClipData.newPlainText("ENVS/AEC 6-Digit Code", code))
+                                cb.setPrimaryClip(ClipData.newPlainText("EduNova 6-Digit Code", code))
                                 Toast.makeText(context, "Code $code copied!", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier
@@ -697,6 +720,8 @@ private fun PaymentConfigEditorForm(
     var payeeName by remember(initialConfig.payeeName) { mutableStateOf(initialConfig.payeeName) }
     var feeText by remember(initialConfig.feeAmount) { mutableStateOf(initialConfig.feeAmount.toString()) }
     var note by remember(initialConfig.instructionsNote) { mutableStateOf(initialConfig.instructionsNote) }
+    var newSecretCode by remember { mutableStateOf("") }
+    var clearSecretCode by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -739,18 +764,73 @@ private fun PaymentConfigEditorForm(
             maxLines = 3,
             modifier = Modifier.fillMaxWidth()
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (initialConfig.hasMasterSecretCode) Color(0xFFDCFCE7) else Color(0xFFFFFBEB),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = if (initialConfig.hasMasterSecretCode) {
+                    "Master 6-Digit Free Secret Code: ACTIVE (stored hashed securely). Enter a new 6-digit code below to rotate it."
+                } else {
+                    "Master 6-Digit Free Secret Code: Not set. Set one below so any student you share it with can unlock EduNova® FREE!"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (initialConfig.hasMasterSecretCode) Color(0xFF14532D) else Color(0xFF92400E),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(10.dp)
+            )
+        }
+        OutlinedTextField(
+            value = newSecretCode,
+            onValueChange = {
+                newSecretCode = it.filter { ch -> ch.isDigit() }.take(6)
+                if (newSecretCode.isNotEmpty()) clearSecretCode = false
+            },
+            label = { Text("Set/Rotate 6-Digit Free Secret Code (optional)") },
+            placeholder = { Text("• • • • • •") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("admin_master_secret_code_input")
+        )
+        if (initialConfig.hasMasterSecretCode) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = clearSecretCode, onCheckedChange = { clearSecretCode = it; if (it) newSecretCode = "" })
+                Text("Disable/Clear Master Free Secret Code", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text(
+            text = "Helpline Gmail shown to students (blocked from login): $HELPLINE_EMAIL",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Button(
             onClick = {
                 saving = true
                 scope.launch {
                     val fee = feeText.toIntOrNull() ?: DEFAULT_REGISTRATION_FEE_INR
-                    registrationRepo.updatePaymentConfig(upiId, whatsapp, payeeName, fee, note)
-                        .onSuccess { onSaved() }
+                    registrationRepo.updatePaymentConfig(
+                        ownerUpiId = upiId,
+                        ownerWhatsApp = whatsapp,
+                        payeeName = payeeName,
+                        feeAmount = fee,
+                        instructionsNote = note,
+                        existingSecretSalt = initialConfig.secretCodeSalt,
+                        existingSecretHash = initialConfig.secretCodeHash,
+                        newMasterSecretCode = newSecretCode,
+                        clearMasterSecretCode = clearSecretCode
+                    )
+                        .onSuccess {
+                            newSecretCode = ""
+                            clearSecretCode = false
+                            onSaved()
+                        }
                         .onFailure { onError(it.message ?: "Failed to save payment settings.") }
                     saving = false
                 }
             },
-            enabled = !saving,
+            enabled = !saving && (newSecretCode.isEmpty() || newSecretCode.length == 6),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E7C5B), contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("save_payment_config_button")
@@ -759,7 +839,7 @@ private fun PaymentConfigEditorForm(
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text("Save Payment Settings", fontWeight = FontWeight.Bold)
+            Text("Save Payment & Secret Code", fontWeight = FontWeight.Bold)
         }
     }
 }

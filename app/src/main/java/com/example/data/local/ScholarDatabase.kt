@@ -1029,7 +1029,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     NotificationEntity(
                         id = "notif_welcome",
                         userId = "ALL",
-                        title = "Welcome to ENVS / AEC®",
+                        title = "Welcome to EduNova®",
                         body = "Select your Course, University, and Semester to explore chapter notes, multilingual study guides, and timed mock exams.",
                         type = "SYSTEM"
                     )
@@ -1067,9 +1067,9 @@ abstract class ScholarDatabase : RoomDatabase() {
         }
 
         /**
-         * Idempotently separates the previously combined "ENVS / AEC" subject into pure
+         * Idempotently separates the previously combined "EduNova®" subject into pure
          * Environmental Studies (ENVS) while keeping AEC1 (English) as its own independent subject.
-         * Leaves the official "ENVS / AEC®" platform brand name completely unchanged.
+         * Leaves the official "EduNova®" platform brand name completely unchanged.
          */
         suspend fun separateEnvsAndAecIfNeeded(dao: ScholarDao) {
             val subjects = dao.observeSubjects().first()
@@ -1085,39 +1085,39 @@ abstract class ScholarDatabase : RoomDatabase() {
                 }
             }
             dao.observeAllMaterials().first().firstOrNull { it.id == "mat_envs_1" }?.let { mat ->
-                val newTitle = mat.title.replace("ENVS / AEC", "ENVS")
+                val newTitle = mat.title.replace("EduNova®", "ENVS")
                 val newSummary = mat.summary.replace("Core AEC foundation", "Core ENVS foundation")
                 if (newTitle != mat.title || newSummary != mat.summary) {
                     dao.updateStudyMaterial(mat.copy(title = newTitle, summary = newSummary))
                 }
             }
             dao.observeAllQuestions().first().firstOrNull { it.id == "q_envs_2" }?.let { q ->
-                val newText = q.questionText.replace("ENVS / AEC", "ENVS")
+                val newText = q.questionText.replace("EduNova®", "ENVS")
                 if (newText != q.questionText) {
                     dao.updateQuestion(q.copy(questionText = newText))
                 }
             }
             dao.observeAllMockTests().first().firstOrNull { it.id == "test_phil_envs_ch1" }?.let { mt ->
-                val newTitle = mt.title.replace("ENVS / AEC", "ENVS")
+                val newTitle = mt.title.replace("EduNova®", "ENVS")
                 if (newTitle != mt.title) {
                     dao.insertMockTest(mt.copy(title = newTitle))
                 }
             }
             dao.observePreviousYearPapers().first().forEach { paper ->
-                if (paper.subjectId == "sub_envs_101" && paper.title.contains("ENVS / AEC")) {
-                    dao.insertPreviousYearPaper(paper.copy(title = paper.title.replace("ENVS / AEC", "ENVS")))
+                if (paper.subjectId == "sub_envs_101" && paper.title.contains("EduNova®")) {
+                    dao.insertPreviousYearPaper(paper.copy(title = paper.title.replace("EduNova®", "ENVS")))
                 }
             }
             dao.observeCollegeNotices().first().forEach { notice ->
-                val cleanedTitle = notice.title.replace("ENVS / AEC & Core", "ENVS, AEC & Core")
-                    .replace("ENVS / AEC", "ENVS")
+                val cleanedTitle = notice.title.replace("EduNova® & Core", "ENVS, AEC & Core")
+                    .replace("EduNova®", "ENVS")
                 val cleanedSummary = notice.summary.replace("ENVS AEC practical", "ENVS practical")
-                val cleanedBody = notice.body.replace("ENVS / AEC®", "__BRAND_TOKEN__")
-                    .replace("ENVS / AEC Mandatory Paper", "ENVS Mandatory Paper")
-                    .replace("ENVS / AEC and Core", "ENVS, AEC and Core")
-                    .replace("Subject Code (ENVS / AEC)", "Subject Code (ENVS)")
-                    .replace("ENVS / AEC", "ENVS")
-                    .replace("__BRAND_TOKEN__", "ENVS / AEC®")
+                val cleanedBody = notice.body.replace("EduNova®", "__BRAND_TOKEN__")
+                    .replace("EduNova® Mandatory Paper", "ENVS Mandatory Paper")
+                    .replace("EduNova® and Core", "ENVS, AEC and Core")
+                    .replace("Subject Code (EduNova®)", "Subject Code (ENVS)")
+                    .replace("EduNova®", "ENVS")
+                    .replace("__BRAND_TOKEN__", "EduNova®")
                 if (cleanedTitle != notice.title || cleanedSummary != notice.summary || cleanedBody != notice.body) {
                     dao.insertCollegeNotice(notice.copy(title = cleanedTitle, summary = cleanedSummary, body = cleanedBody))
                 }
@@ -1327,7 +1327,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     courseId = "ALL",
                     semesterId = "sem_cu_ba_1",
                     isPinned = true,
-                    publishedBy = "Examination Cell • ENVS / AEC®",
+                    publishedBy = "Examination Cell • EduNova®",
                     publishedAt = now - dayMs
                 ),
                 CollegeNoticeEntity(
@@ -1343,7 +1343,7 @@ abstract class ScholarDatabase : RoomDatabase() {
                     courseId = "ALL",
                     semesterId = "ALL",
                     isPinned = false,
-                    publishedBy = "Academic Desk • ENVS / AEC®",
+                    publishedBy = "Academic Desk • EduNova®",
                     publishedAt = now - 2 * dayMs
                 ),
                 CollegeNoticeEntity(

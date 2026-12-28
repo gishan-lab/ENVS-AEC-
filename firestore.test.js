@@ -413,3 +413,122 @@ test("Payment config: signed-in users can read, only verified Admin rgazi6184@gm
   await assertFails(admin.collection("appConfig").get());
 });
 
+test("Helpline email rahulgazi844@gmail.com is blocked from creating/updating /users and /registrations", async () => {
+  const helplineAuth = testEnv
+    .authenticatedContext("helpline_uid_1", { email: "RahulGazi844@gmail.com", email_verified: true })
+    .firestore();
+  const normalAuth = testEnv
+    .authenticatedContext("normal_uid_2", { email: "student2@gmail.com", email_verified: true })
+    .firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertFails(
+    helplineAuth.collection("users").doc("helpline_uid_1").set({
+      userId: "helpline_uid_1",
+      displayName: "Helpline User",
+      email: "rahulgazi844@gmail.com",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertFails(
+    helplineAuth.collection("registrations").doc("helpline_uid_1").set({
+      userId: "helpline_uid_1",
+      displayName: "Helpline User",
+      email: "rahulgazi844@gmail.com",
+      feeAmount: 20,
+      paymentStatus: "PENDING_PAYMENT",
+      createdAt: now,
+      lastActiveAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Even a different UID cannot spoof the helpline email in payload
+  await assertFails(
+    normalAuth.collection("users").doc("normal_uid_2").set({
+      userId: "normal_uid_2",
+      displayName: "Spoof User",
+      email: "rahulgazi844@gmail.com",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    normalAuth.collection("registrations").doc("normal_uid_2").set({
+      userId: "normal_uid_2",
+      displayName: "Spoof User",
+      email: "rahulgazi844@gmail.com",
+      feeAmount: 20,
+      paymentStatus: "PENDING_PAYMENT",
+      createdAt: now,
+      lastActiveAt: now,
+      updatedAt: now,
+    })
+  );
+});
+
+test("Master 6-digit FREE secret code hash on /appConfig/payment unlocks registration with free_code_verified", async () => {
+  const crypto = require("node:crypto");
+  const admin = testEnv
+    .authenticatedContext("admin_owner_1", { email: "rgazi6184@gmail.com", email_verified: true })
+    .firestore();
+  const student = testEnv
+    .authenticatedContext("free_student_1", { email: "freestudent@gmail.com", email_verified: true })
+    .firestore();
+  const past = new Date(Date.now() - 10000);
+  const now = new Date(Date.now() - 1000);
+
+  const masterSalt = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+  const masterCode = "739154";
+  const masterHash = crypto.createHash("sha256").update(`${masterSalt}:${masterCode}`, "utf8").digest("hex");
+
+  await assertSucceeds(
+    admin.collection("appConfig").doc("payment").set({
+      ownerUpiId: "edunova@okaxis",
+      payeeName: "EduNova",
+      feeAmount: 20,
+      secretCodeSalt: masterSalt,
+      secretCodeHash: masterHash,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    student.collection("registrations").doc("free_student_1").set({
+      userId: "free_student_1",
+      displayName: "Free Student",
+      email: "freestudent@gmail.com",
+      feeAmount: 20,
+      paymentStatus: "PENDING_PAYMENT",
+      createdAt: past,
+      lastActiveAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Wrong code rejected
+  await assertFails(
+    student.collection("registrations").doc("free_student_1").update({
+      submittedCode: "111111",
+      paymentStatus: "PAID",
+      approvedAt: now,
+      approvedBy: "free_code_verified",
+      lastActiveAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid master 6-digit code unlocks FREE registration
+  await assertSucceeds(
+    student.collection("registrations").doc("free_student_1").update({
+      submittedCode: masterCode,
+      paymentStatus: "PAID",
+      approvedAt: now,
+      approvedBy: "free_code_verified",
+      lastActiveAt: now,
+      updatedAt: now,
+    })
+  );
+});

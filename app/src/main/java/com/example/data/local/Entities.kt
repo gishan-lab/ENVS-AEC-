@@ -309,7 +309,7 @@ data class CreatorProfileEntity(
     val name: String = "Rahul Gazi",
     val roleTitle: String = "App Creator & Developer",
     val quote: String = "Education is the key to a better future.",
-    val aboutText: String = "ENVS / AEC® is an independently managed All-College & University smart learning platform helping students across recognized institutions study, practice, and achieve their academic goals.",
+    val aboutText: String = "EduNova® is an independently managed All-College & University smart learning platform helping students across recognized institutions study, practice, and achieve their academic goals.",
     val missionTitle: String = "Our Mission",
     val missionSubtitle: String = "Quality Education for All",
     val instructionsText: String = "1. Select your Course, University, Semester, and Subject in the Study Library.\n2. Switch between Bengali, English, and Hindi anytime from Profile or Home.\n3. Take chapter, subject, and semester Mock Tests to track your progress in My History.",
@@ -418,7 +418,7 @@ data class CertificateSettingsEntity(
     val designTheme: String = "ROYAL_GOLD", // ROYAL_GOLD, CLASSIC_CREST
     val customSignaturePath: String? = null,
     val signatureLabel: String = "Authorized Signatory",
-    val signatoryOrg: String = "ENVS / AEC®",
+    val signatoryOrg: String = "EduNova®",
     val updatedByAdminId: String = "system",
     val updatedAt: Long = System.currentTimeMillis()
 )

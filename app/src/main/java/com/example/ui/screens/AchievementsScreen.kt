@@ -282,7 +282,7 @@ fun AchievementsScreen(
                                 OutlinedButton(
                                     onClick = {
                                         certPendingSave = validCert
-                                        saveCertPdfLauncher.launch("ENVS_AEC_Certificate_${validCert.id}.pdf")
+                                        saveCertPdfLauncher.launch("EduNova_Certificate_${validCert.id}.pdf")
                                     },
                                     modifier = Modifier.weight(1f).testTag("download_certificate_pdf_btn_${validCert.id}")
                                 ) {
@@ -421,7 +421,7 @@ fun AchievementsScreen(
             certSettings = certSettings,
             onDownloadPdf = {
                 certPendingSave = cert
-                saveCertPdfLauncher.launch("ENVS_AEC_Certificate_${cert.id}.pdf")
+                saveCertPdfLauncher.launch("EduNova_Certificate_${cert.id}.pdf")
             },
             onShare = {
                 val shareText = buildString {

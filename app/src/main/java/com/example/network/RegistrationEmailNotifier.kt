@@ -11,14 +11,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object WelcomeMessageTemplates {
-    const val WELCOME_NOTIFICATION_TITLE = "ENVS / AEC®-এ আন্তরিক স্বাগতম! ❤️"
+    const val WELCOME_NOTIFICATION_TITLE = "EduNova®-এ আন্তরিক স্বাগতম! ❤️"
 
     fun buildBengaliWelcomeMessage(studentName: String): String {
         val cleanName = studentName.trim().ifBlank { "শিক্ষার্থী" }
         return """
 প্রিয় $cleanName,
 
-ENVS / AEC®-এ তোমাকে আন্তরিক স্বাগতম! ❤️
+EduNova®-এ তোমাকে আন্তরিক স্বাগতম! ❤️
 
 তোমার শিক্ষাজীবনের নতুন যাত্রায় আমরা তোমার পাশে আছি।
 
@@ -30,14 +30,14 @@ ENVS / AEC®-এ তোমাকে আন্তরিক স্বাগতম!
 
 শুভকামনায়,
 Rahul Gazi
-Creator – ENVS / AEC®
+Creator – EduNova®
         """.trimIndent()
     }
 }
 
 object RegistrationEmailConstants {
     const val ADMIN_RECIPIENT_EMAIL = "rahulgazi844@gmail.com"
-    const val EMAIL_SUBJECT = "New Student Registration – ENVS / AEC®"
+    const val EMAIL_SUBJECT = "New Student Registration – EduNova®"
     const val STATUS_PENDING = "PENDING"
     const val STATUS_SENT = "SENT"
     const val STATUS_FAILED = "FAILED"

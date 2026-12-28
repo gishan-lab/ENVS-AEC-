@@ -67,7 +67,7 @@ fun AdminBrandingTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Text("Global ENVS / AEC® Logo Management", style = MaterialTheme.typography.titleLarge)
+                        Text("Global EduNova® Logo Management", style = MaterialTheme.typography.titleLarge)
                     }
 
                     Row(
@@ -85,7 +85,7 @@ fun AdminBrandingTab(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = if (branding.activeLogoPath == null) "Official ENVS / AEC® Logo" else "Custom Global Logo",
+                                text = if (branding.activeLogoPath == null) "Official EduNova® Logo" else "Custom Global Logo",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

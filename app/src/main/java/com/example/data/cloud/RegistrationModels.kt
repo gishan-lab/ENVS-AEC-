@@ -7,6 +7,7 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
 const val ADMIN_OWNER_EMAIL = "rgazi6184@gmail.com"
+const val HELPLINE_EMAIL = "rahulgazi844@gmail.com"
 const val DEFAULT_REGISTRATION_FEE_INR = 20
 
 const val PAYMENT_STATUS_PENDING = "PENDING_PAYMENT"
@@ -15,6 +16,9 @@ const val PAYMENT_STATUS_PAID = "PAID"
 
 fun isAdminOwnerEmail(email: String?): Boolean =
     !email.isNullOrBlank() && email.trim().equals(ADMIN_OWNER_EMAIL, ignoreCase = true)
+
+fun isBlockedHelplineEmail(email: String?): Boolean =
+    !email.isNullOrBlank() && email.trim().equals(HELPLINE_EMAIL, ignoreCase = true)
 
 @Keep
 @IgnoreExtraProperties
@@ -50,8 +54,13 @@ data class CloudRegistration(
 data class PaymentConfig(
     val ownerUpiId: String = "",
     val ownerWhatsApp: String = "",
-    val payeeName: String = "ENVS AEC",
+    val payeeName: String = "EduNova",
     val feeAmount: Int = DEFAULT_REGISTRATION_FEE_INR,
-    val instructionsNote: String = "Pay ₹20 one-time registration fee via UPI, then submit your 12-digit UTR number. Admin will verify and send your 6-digit unlock code to your Gmail.",
+    val instructionsNote: String = "Pay ₹20 one-time registration fee via UPI, OR enter your 6-digit secret code from the Helpline to unlock EduNova® FREE.",
+    val secretCodeSalt: String = "",
+    val secretCodeHash: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    val hasMasterSecretCode: Boolean
+        get() = secretCodeSalt.length >= 16 && secretCodeHash.length == 64
+}

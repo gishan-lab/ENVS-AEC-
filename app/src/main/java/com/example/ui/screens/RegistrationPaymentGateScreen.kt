@@ -37,8 +37,11 @@ import androidx.credentials.CredentialManager
 import com.example.data.cloud.*
 import com.example.data.local.BrandingSettingsEntity
 import com.example.data.local.UserEntity
+import com.example.ui.components.AuroraConstellationBackdrop
 import com.example.ui.components.CollegeCrestLogo
 import com.example.ui.components.EnvsBrandPalette
+import com.example.ui.components.HolographicBorderCard
+import com.example.ui.components.PulseOrbitPill
 import com.example.ui.components.ResponsiveContentFrame
 import com.example.util.BrandConstants
 import com.google.firebase.auth.FirebaseUser
@@ -77,7 +80,7 @@ fun RegistrationPaymentGateScreen(
 
     val feeAmount = (paymentConfig.feeAmount.takeIf { it > 0 } ?: DEFAULT_REGISTRATION_FEE_INR)
     val upiId = paymentConfig.ownerUpiId.trim()
-    val payeeName = paymentConfig.payeeName.ifBlank { "ENVS AEC" }
+    val payeeName = paymentConfig.payeeName.ifBlank { "EduNova" }
     val shortUid = firebaseUser?.uid?.take(8)?.uppercase().orEmpty()
     val status = registration?.paymentStatus ?: PAYMENT_STATUS_PENDING
 
@@ -105,6 +108,13 @@ fun RegistrationPaymentGateScreen(
                 )
             )
     ) {
+        AuroraConstellationBackdrop(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(360.dp)
+                .align(Alignment.TopCenter),
+            intensity = 1.05f
+        )
         ResponsiveContentFrame(
             modifier = Modifier
                 .fillMaxSize()
@@ -137,30 +147,12 @@ fun RegistrationPaymentGateScreen(
                         color = Color.White,
                         textAlign = TextAlign.Center
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = EnvsBrandPalette.GoldBright.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, EnvsBrandPalette.GoldBright.copy(alpha = 0.8f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VerifiedUser,
-                                contentDescription = null,
-                                tint = EnvsBrandPalette.GoldBright,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (isBn) "রেজিস্ট্রেশন ফি • মাত্র ₹$feeAmount (একবার)" else "One-Time Registration • ₹$feeAmount",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFF4C2)
-                            )
-                        }
-                    }
+                    PulseOrbitPill(
+                        label = if (isBn) "রেজিস্ট্রেশন ফি • মাত্র ₹$feeAmount (একবার)" else "ONE-TIME REGISTRATION • ₹$feeAmount",
+                        dotColor = EnvsBrandPalette.GoldBright,
+                        backgroundColor = EnvsBrandPalette.GoldBright.copy(alpha = 0.22f),
+                        contentColor = Color(0xFFFFF4C2)
+                    )
                 }
 
                 // Error / Success feedback
@@ -214,11 +206,10 @@ fun RegistrationPaymentGateScreen(
 
                 if (firebaseUser == null) {
                     // Step 1: Google Sign-In (Gmail required for database sync & 6-digit code)
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.5.dp, EnvsBrandPalette.GoldBright.copy(alpha = 0.6f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                    HolographicBorderCard(
+                        cornerRadius = 24.dp,
+                        borderWidth = 1.8.dp,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -362,6 +353,142 @@ fun RegistrationPaymentGateScreen(
                         }
                     }
 
+                    // 1-Click Helpline Gmail Card (always visible for Free Code requests & All Help)
+                    HolographicBorderCard(
+                        cornerRadius = 22.dp,
+                        borderWidth = 1.6.dp,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFDC2626).copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.SupportAgent, contentDescription = "Helpline", tint = Color(0xFFDC2626))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isBn) "হেল্পলাইন ও ফ্রি কোড রিকোয়েস্ট" else "EduNova® Helpline & Free Code",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = HELPLINE_EMAIL,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF1D4ED8),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cb.setPrimaryClip(ClipData.newPlainText("EduNova Helpline Gmail", HELPLINE_EMAIL))
+                                        Toast.makeText(context, "Helpline Gmail copied!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.testTag("copy_helpline_email_button")
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy Helpline Gmail")
+                                }
+                            }
+
+                            Text(
+                                text = if (isBn) {
+                                    "যেকোনো সাহায্য বা ₹$feeAmount ফি ফ্রি করার ৬ সংখ্যার সিক্রেট কোড পেতে এক ক্লিকে নিচের বাটনে চাপ দিন — সরাসরি আপনার Gmail থেকে আমাদের কাছে রিকোয়েস্ট চলে যাবে।"
+                                } else {
+                                    "Tap once to request a 6-digit FREE unlock secret code or ask for any help directly via our helpline Gmail."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            val requestBody = """
+                                Hello EduNova® Helpline,
+
+                                Please send me a 6-digit secret code to unlock EduNova® registration (FREE).
+
+                                Student Name: ${localUser.fullName.ifBlank { firebaseUser.displayName ?: "Student" }}
+                                Gmail: ${firebaseUser.email.orEmpty()}
+                                Mobile: ${phoneInput.ifBlank { localUser.phone.orEmpty() }.ifBlank { "Not provided" }}
+                                Student ID: ${localUser.studentId.ifBlank { shortUid }}
+                                Course/Note: ${localUser.customInstitutionNote.ifBlank { "EduNova® App" }}
+
+                                Thank you!
+                            """.trimIndent()
+
+                            Button(
+                                onClick = {
+                                    val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:$HELPLINE_EMAIL")
+                                        putExtra(Intent.EXTRA_SUBJECT, "EduNova® 6-Digit Secret Code Request (${localUser.fullName.ifBlank { "Student" }})")
+                                        putExtra(Intent.EXTRA_TEXT, requestBody)
+                                    }
+                                    runCatching {
+                                        context.startActivity(mailIntent)
+                                    }.onFailure {
+                                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cb.setPrimaryClip(ClipData.newPlainText("EduNova Code Request", "To: $HELPLINE_EMAIL\n\n$requestBody"))
+                                        errorMessage = if (isBn) {
+                                            "ফোনে Gmail অ্যাপ পাওয়া যায়নি। মেসেজটি কপি করা হয়েছে — $HELPLINE_EMAIL-এ পাঠান।"
+                                        } else {
+                                            "No Gmail app found. Request copied — please email $HELPLINE_EMAIL."
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("one_click_request_code_button")
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (isBn) "১ ক্লিকে ফ্রি কোড রিকোয়েস্ট পাঠান" else "1-Click Request Free Code (Gmail)",
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val helpBody = "Hello EduNova® Helpline,\n\nI need help with:\n\n---\nName: ${localUser.fullName}\nGmail: ${firebaseUser.email.orEmpty()}\nID: ${localUser.studentId.ifBlank { shortUid }}"
+                                    val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:$HELPLINE_EMAIL")
+                                        putExtra(Intent.EXTRA_SUBJECT, "EduNova® Help & Support")
+                                        putExtra(Intent.EXTRA_TEXT, helpBody)
+                                    }
+                                    runCatching { context.startActivity(mailIntent) }
+                                        .onFailure {
+                                            Toast.makeText(context, "Email: $HELPLINE_EMAIL", Toast.LENGTH_LONG).show()
+                                        }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("one_click_help_support_button")
+                            ) {
+                                Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (isBn) "যেকোনো সাহায্যের জন্য মেসেজ করুন" else "Any Help & Support (Gmail)",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
                     if (isLoadingRegistration) {
                         Box(
                             modifier = Modifier
@@ -461,7 +588,7 @@ fun RegistrationPaymentGateScreen(
                                                 .appendQueryParameter("pn", payeeName)
                                                 .appendQueryParameter("am", feeAmount.toString())
                                                 .appendQueryParameter("cu", "INR")
-                                                .appendQueryParameter("tn", "ENVS20-$shortUid")
+                                                .appendQueryParameter("tn", "EDUNOVA20-$shortUid")
                                                 .build()
                                             runCatching {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -592,7 +719,7 @@ fun RegistrationPaymentGateScreen(
                                     OutlinedButton(
                                         onClick = {
                                             val waMsg = Uri.encode(
-                                                "Hi Admin, I paid ₹$feeAmount for ENVS/AEC®.\nName: ${localUser.fullName}\nGmail: ${firebaseUser.email}\nUTR: ${utrInput.ifBlank { "Pending" }}\nPlease send my 6-digit code to my Gmail."
+                                                "Hi Admin, I paid ₹$feeAmount for EduNova®.\nName: ${localUser.fullName}\nGmail: ${firebaseUser.email}\nUTR: ${utrInput.ifBlank { "Pending" }}\nPlease send my 6-digit code to my Gmail."
                                             )
                                             val waUri = Uri.parse("https://wa.me/${paymentConfig.ownerWhatsApp}?text=$waMsg")
                                             runCatching {
@@ -643,7 +770,7 @@ fun RegistrationPaymentGateScreen(
                                         }
                                     }
                                     Text(
-                                        text = if (isBn) "৬ সংখ্যার Gmail কোড দিন" else "Enter 6-Digit Unlock Code",
+                                        text = if (isBn) "৬ সংখ্যার সিক্রেট কোড (ফি ফ্রি!)" else "6-Digit Secret Code (FREE Unlock)",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -651,9 +778,9 @@ fun RegistrationPaymentGateScreen(
 
                                 Text(
                                     text = if (isBn) {
-                                        "অ্যাডমিন আপনার পেমেন্ট যাচাই করার পর আপনার Gmail-এ (${firebaseUser.email}) ৬ সংখ্যার কোড পাঠাবেন। সেই কোড দিয়ে অ্যাপ আনলক করুন।"
+                                        "অ্যাডমিনের দেওয়া ৬ সংখ্যার সিক্রেট কোড থাকলে এখানে লিখুন — ₹$feeAmount ফি ছাড়াই সম্পূর্ণ ফ্রি-তে EduNova® আনলক হয়ে যাবে!"
                                     } else {
-                                        "Once Admin verifies your payment, you'll receive a 6-digit code in ${firebaseUser.email}. Enter it below to unlock the app permanently."
+                                        "Have a 6-digit secret code from Admin / Helpline ($HELPLINE_EMAIL)? Enter it below to waive the ₹$feeAmount fee and unlock EduNova® FREE!"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -687,7 +814,7 @@ fun RegistrationPaymentGateScreen(
                                         scope.launch {
                                             registrationRepo.verifySixDigitCode(sixDigitCodeInput)
                                                 .onSuccess {
-                                                    successMessage = if (isBn) "অভিনন্দন! আপনার রেজিস্ট্রেশন সম্পন্ন হয়েছে।" else "Verified! Unlocking ENVS/AEC®…"
+                                                    successMessage = if (isBn) "অভিনন্দন! আপনার রেজিস্ট্রেশন সম্পন্ন হয়েছে।" else "Verified! Unlocking EduNova®…"
                                                     onUnlocked()
                                                 }
                                                 .onFailure {

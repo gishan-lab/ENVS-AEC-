@@ -150,6 +150,9 @@ class RegistrationRepository(private val db: FirebaseFirestore) {
             val uid = user.uid
             val email = user.email?.trim()?.takeIf { it.isNotEmpty() }?.take(160)
                 ?: throw IllegalStateException("Verified Google Gmail address is required.")
+            if (isBlockedHelplineEmail(email)) {
+                throw SecurityException("This Gmail ($HELPLINE_EMAIL) is reserved for the EduNova® Helpline and cannot be used to log in.")
+            }
             val docRef = db.collection("registrations").document(uid)
             path = docRef.path
             val snapshot = docRef.get().await()
@@ -285,7 +288,7 @@ class RegistrationRepository(private val db: FirebaseFirestore) {
                 "submittedCode" to cleanCode,
                 "paymentStatus" to PAYMENT_STATUS_PAID,
                 "approvedAt" to FieldValue.serverTimestamp(),
-                "approvedBy" to "code_verified",
+                "approvedBy" to "free_code_verified",
                 "lastActiveAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -296,7 +299,7 @@ class RegistrationRepository(private val db: FirebaseFirestore) {
         } catch (e: FirebaseFirestoreException) {
             handleFirestoreError(e, OperationType.UPDATE, path)
             val msg = if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                "Invalid 6-digit code or code has not been issued by Admin yet. Please check your Gmail."
+                "Invalid 6-digit secret code. Tap \"Request Free Code\" to message the Helpline ($HELPLINE_EMAIL)."
             } else {
                 e.localizedMessage ?: "Verification failed."
             }
@@ -389,7 +392,11 @@ class RegistrationRepository(private val db: FirebaseFirestore) {
         ownerWhatsApp: String,
         payeeName: String,
         feeAmount: Int,
-        instructionsNote: String
+        instructionsNote: String,
+        existingSecretSalt: String = "",
+        existingSecretHash: String = "",
+        newMasterSecretCode: String = "",
+        clearMasterSecretCode: Boolean = false
     ): Result<Unit> {
         val path = "appConfig/payment"
         return try {
@@ -401,13 +408,35 @@ class RegistrationRepository(private val db: FirebaseFirestore) {
             require(cleanUpi.isEmpty() || UPI_REGEX.matches(cleanUpi)) {
                 "Enter a valid UPI ID (e.g., yourname@okaxis) or leave blank."
             }
+            val cleanSecret = newMasterSecretCode.trim().filter { it.isDigit() }
+            if (cleanSecret.isNotEmpty() && !SIX_DIGIT_REGEX.matches(cleanSecret)) {
+                throw IllegalArgumentException("Master secret code must be exactly 6 digits.")
+            }
             val safeFee = feeAmount.coerceIn(0, 1000)
+            val finalSalt: String
+            val finalHash: String
+            when {
+                clearMasterSecretCode -> {
+                    finalSalt = ""
+                    finalHash = ""
+                }
+                cleanSecret.isNotEmpty() -> {
+                    finalSalt = generateSaltHex()
+                    finalHash = sha256Hex("$finalSalt:$cleanSecret")
+                }
+                else -> {
+                    finalSalt = existingSecretSalt
+                    finalHash = existingSecretHash
+                }
+            }
             val data = mutableMapOf<String, Any?>(
                 "ownerUpiId" to cleanUpi,
                 "ownerWhatsApp" to ownerWhatsApp.trim().filter { it.isDigit() }.take(20),
-                "payeeName" to payeeName.trim().ifBlank { "ENVS AEC" }.take(60),
+                "payeeName" to payeeName.trim().ifBlank { "EduNova" }.take(60),
                 "feeAmount" to safeFee,
                 "instructionsNote" to instructionsNote.trim().take(300),
+                "secretCodeSalt" to finalSalt.takeIf { it.isNotEmpty() },
+                "secretCodeHash" to finalHash.takeIf { it.isNotEmpty() },
                 "updatedAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
             db.collection("appConfig").document("payment").set(data).await()

@@ -1578,7 +1578,7 @@ class ScholarViewModel(
         val admin = currentUser.value ?: return
         viewModelScope.launch {
             val res = repository.resetToDefaultCrest(admin)
-            _statusMessage.value = if (res.isSuccess) "Official ENVS / AEC® logo restored." else res.exceptionOrNull()?.message
+            _statusMessage.value = if (res.isSuccess) "Official EduNova® logo restored." else res.exceptionOrNull()?.message
         }
     }
 
@@ -1850,7 +1850,7 @@ class ScholarViewModel(
                 _statusMessage.value = if (it.institutionStatus == "PENDING_VERIFICATION") {
                     "Account created! Your college/university suggestion is saved as Pending Verification."
                 } else {
-                    "Welcome to ENVS / AEC®!"
+                    "Welcome to EduNova®!"
                 }
             }
             onResult(res)
