@@ -2827,6 +2827,8 @@
       selectedSubjectId: null,
       selectedChapterId: null,
       chapterTab: "notes",
+      selectedPdfKeys: {},
+      downloadedPdfKeys: {},
       revealedAnswers: {},
       testTab: "all",
       activeTest: null,
@@ -4313,6 +4315,123 @@
           </div>
         </div>`;
     }
+    function getAllWebPdfEntries() {
+      const seen = {};
+      const list = [];
+      (DATA.materials || []).forEach(mat => {
+        const key = mat && mat.sourcePdfAssetKey;
+        if (!key || seen[key]) return;
+        const uri = DATA.assets && DATA.assets[key];
+        if (typeof uri !== "string" || !uri.startsWith("data:application/pdf")) return;
+        seen[key] = true;
+        const ch = (DATA.chapters || []).find(c => c.id === mat.chapterId);
+        const sub = ch ? (DATA.subjects || []).find(s => s.id === ch.subjectId) : null;
+        list.push({
+          assetKey: key,
+          fileName: mat.sourcePdfName || (mat.title || key) + ".pdf",
+          title: mat.title || key,
+          subtitle: sub ? `${sub.code} • ${sub.name}` : "PDF Study Material",
+          matId: (mat.sourcePdfPagesKey && Array.isArray(DATA.assets[mat.sourcePdfPagesKey])) ? mat.id : ""
+        });
+      });
+      Object.keys(DATA.assets || {}).forEach(key => {
+        if (seen[key] || !key.toLowerCase().endsWith("pdf")) return;
+        const uri = DATA.assets[key];
+        if (typeof uri !== "string" || !uri.startsWith("data:application/pdf")) return;
+        seen[key] = true;
+        list.push({
+          assetKey: key,
+          fileName: key.replace(/Pdf$/i, "") + ".pdf",
+          title: key.replace(/Pdf$/i, ""),
+          subtitle: "Embedded Study PDF",
+          matId: ""
+        });
+      });
+      return list;
+    }
+
+    function dataUriToBlobDownload(dataUri, fileName) {
+      try {
+        const parts = String(dataUri || "").split(",");
+        if (parts.length < 2) throw new Error("Invalid PDF data");
+        const binary = atob(parts[1]);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = (fileName || "EduNova_Document.pdf").endsWith(".pdf") ? fileName : (fileName + ".pdf");
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          try { document.body.removeChild(a); } catch (_) {}
+          try { URL.revokeObjectURL(url); } catch (_) {}
+        }, 3000);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function downloadWebPdfByKey(assetKey, fileName) {
+      const uri = DATA.assets && DATA.assets[assetKey];
+      if (!uri) {
+        showToast("PDF not found.");
+        return false;
+      }
+      const safeName = fileName || (assetKey + ".pdf");
+      const ok = dataUriToBlobDownload(uri, safeName);
+      if (ok) {
+        ui.downloadedPdfKeys[assetKey] = true;
+        showToast("Downloading: " + safeName);
+        if (ui.studyFilter === "pdfs") render();
+      } else {
+        showToast("Could not download PDF. Try opening in Chrome.");
+      }
+      return ok;
+    }
+
+    function togglePdfSelect(assetKey, checked) {
+      if (checked) ui.selectedPdfKeys[assetKey] = true;
+      else delete ui.selectedPdfKeys[assetKey];
+      render();
+    }
+
+    function toggleSelectAllWebPdfs(selectAll) {
+      const q = (ui.studySearch || "").trim().toLowerCase();
+      const pdfs = getAllWebPdfEntries().filter(p => !q || p.title.toLowerCase().includes(q) || p.fileName.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q));
+      pdfs.forEach(p => {
+        if (selectAll) ui.selectedPdfKeys[p.assetKey] = true;
+        else delete ui.selectedPdfKeys[p.assetKey];
+      });
+      render();
+    }
+
+    function downloadSelectedWebPdfs() {
+      const q = (ui.studySearch || "").trim().toLowerCase();
+      const targets = getAllWebPdfEntries().filter(p =>
+        ui.selectedPdfKeys[p.assetKey] &&
+        (!q || p.title.toLowerCase().includes(q) || p.fileName.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q))
+      );
+      if (!targets.length) {
+        showToast("Select at least one PDF first.");
+        return;
+      }
+      showToast(`Downloading ${targets.length} PDF files...`);
+      targets.forEach((p, idx) => {
+        setTimeout(() => {
+          const uri = DATA.assets && DATA.assets[p.assetKey];
+          if (uri && dataUriToBlobDownload(uri, p.fileName)) {
+            ui.downloadedPdfKeys[p.assetKey] = true;
+            if (idx === targets.length - 1 && ui.studyFilter === "pdfs") render();
+          }
+        }, idx * 260);
+      });
+    }
+
     function renderStudy(u) {
       const d = ensureUserData(u);
       const subjects = getUserSubjects(u).filter(s =>
@@ -4379,7 +4498,81 @@
               <button class="study-tab-pill ${ui.studyFilter==="notes"?"active":""}" onclick="ui.studyFilter='notes';render()">${studyPadlock3dSvg()}<span>Private Notes (${d.privateNotes.length})</span></button>
             </div>
 
-            ${ui.studyFilter === "bookmarks" ? `
+            ${(() => {
+              const allPdfs = getAllWebPdfEntries();
+              const isPdfActive = ui.studyFilter === "pdfs";
+              return `
+                <button type="button" class="card card-interactive ripple-host"
+                  style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;cursor:pointer;padding:12px 14px;border:1.5px solid ${isPdfActive ? "var(--gold-bright)" : "rgba(198,40,40,0.35)"};background:${isPdfActive ? "linear-gradient(135deg,#071D4E,#1543A8)" : "var(--card)"};color:${isPdfActive ? "#fff" : "var(--text)"};"
+                  onclick="ui.studyFilter=(ui.studyFilter==='pdfs'?'subjects':'pdfs');render()">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div style="width:36px;height:36px;border-radius:10px;background:${isPdfActive ? "rgba(255,255,255,0.16)" : "#FFEBEE"};color:${isPdfActive ? "#F7C331" : "#C62828"};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">📥</div>
+                    <div style="min-width:0;">
+                      <div style="font-size:13.5px;font-weight:900;">All PDF Files (${allPdfs.length})</div>
+                      <div style="font-size:11.5px;opacity:${isPdfActive ? "0.9" : "0.75"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Select & download PDFs directly in 1 tap</div>
+                    </div>
+                  </div>
+                  <span class="pill" style="background:${isPdfActive ? "#F7C331" : "#071D4E"};color:${isPdfActive ? "#071D4E" : "#fff"};font-size:11px;font-weight:800;flex-shrink:0;">${isPdfActive ? "Active" : "Select"}</span>
+                </button>
+              `;
+            })()}
+
+            ${ui.studyFilter === "pdfs" ? (() => {
+              const q = (ui.studySearch || "").trim().toLowerCase();
+              const pdfs = getAllWebPdfEntries().filter(p => !q || p.title.toLowerCase().includes(q) || p.fileName.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q));
+              const selKeys = pdfs.filter(p => ui.selectedPdfKeys[p.assetKey]).map(p => p.assetKey);
+              const allSel = pdfs.length > 0 && selKeys.length === pdfs.length;
+              return `
+                <div class="stack">
+                  <div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+                    <div style="font-size:13.5px;font-weight:900;color:var(--navy-mid);">
+                      PDF Downloads (${pdfs.length}) ${selKeys.length ? `• ${selKeys.length} selected` : ""}
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;">
+                      <button type="button" class="outline-btn ripple-host" style="flex:1;min-width:120px;min-height:44px;"
+                        onclick="toggleSelectAllWebPdfs(${allSel ? "false" : "true"})">
+                        ${allSel ? "Clear All" : `Select All (${pdfs.length})`}
+                      </button>
+                      <button type="button" class="primary-btn ripple-host" style="flex:1.4;min-width:150px;min-height:44px;opacity:${selKeys.length ? "1" : "0.55"};"
+                        ${selKeys.length ? "" : "disabled"}
+                        onclick="downloadSelectedWebPdfs()">
+                        ⬇️ Download ${selKeys.length ? `(${selKeys.length})` : "Selected"}
+                      </button>
+                    </div>
+                  </div>
+                  ${pdfs.length === 0
+                    ? `<div class="card empty-state-box"><div class="empty-state-ico">📄</div><div style="font-weight:800;color:var(--text);">No PDFs Found</div><div>Try clearing your search filter.</div></div>`
+                    : pdfs.map((p, idx) => {
+                      const checked = !!ui.selectedPdfKeys[p.assetKey];
+                      const doneDl = !!ui.downloadedPdfKeys[p.assetKey];
+                      const safeKey = esc(p.assetKey).replace(/'/g, "\\'");
+                      const safeName = esc(p.fileName).replace(/'/g, "\\'");
+                      return `
+                        <div class="card stagger-card" style="--stagger-delay:${Math.min(idx*25, 220)}ms;display:flex;align-items:center;gap:10px;padding:10px 12px;border:${checked ? "1.6px solid var(--navy-mid)" : "1px solid var(--border)"};background:${checked ? "rgba(10,37,99,0.06)" : "var(--card)"};">
+                          <label style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;cursor:pointer;">
+                            <input type="checkbox" ${checked ? "checked" : ""}
+                              onchange="togglePdfSelect('${safeKey}', this.checked)"
+                              style="width:20px;height:20px;accent-color:#0A2563;cursor:pointer;"
+                              aria-label="Select ${esc(p.fileName)}" />
+                          </label>
+                          <div style="width:36px;height:36px;border-radius:10px;background:#FFEBEE;color:#C62828;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">📄</div>
+                          <div style="flex:1;min-width:0;cursor:pointer;" onclick="${p.matId ? `openModal('pdfViewer','${esc(p.matId)}')` : `downloadWebPdfByKey('${safeKey}','${safeName}')`}">
+                            <div style="font-size:13px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.fileName)}</div>
+                            <div style="font-size:11.5px;color:${doneDl ? "#0E8A4B" : "var(--text-muted)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                              ${doneDl ? "✓ Downloaded • " : ""}${esc(p.subtitle)}
+                            </div>
+                          </div>
+                          <button type="button" class="${doneDl ? "gold-btn" : "primary-btn"} ripple-host"
+                            style="min-height:44px;padding:0 12px;font-size:12px;font-weight:800;flex-shrink:0;white-space:nowrap;"
+                            onclick="downloadWebPdfByKey('${safeKey}','${safeName}')">
+                            ${doneDl ? "✓ Saved" : "⬇️ Download"}
+                          </button>
+                        </div>
+                      `;
+                    }).join("")}
+                </div>
+              `;
+            })() : ui.studyFilter === "bookmarks" ? `
               <div class="stack">
                 ${d.bookmarks.length === 0
                   ? `<div class="card empty-state-box"><div class="empty-state-ico">⭐</div><div style="font-weight:800;color:var(--text);">No Bookmarks Yet</div><div>Open any chapter or question to bookmark it!</div></div>`
@@ -4621,9 +4814,9 @@
                   </div>
                 </div>
                 ${(hasPages || pdfUri) ? `
-                  <div style="display:flex;gap:8px;margin-top:10px;">
-                    ${hasPages ? `<button class="primary-btn" style="flex:1;" onclick="openModal('pdfViewer','${mat.id}')">👁️ Open PDF (${DATA.assets[mat.sourcePdfPagesKey].length} Pages)</button>` : ""}
-                    ${pdfUri ? `<a class="outline-btn" download="${esc(pdfName)}" href="${pdfUri}" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;">⬇️ Save PDF</a>` : ""}
+                  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                    ${hasPages ? `<button class="primary-btn" style="flex:1;min-height:44px;" onclick="openModal('pdfViewer','${mat.id}')">👁️ Open PDF (${DATA.assets[mat.sourcePdfPagesKey].length} Pages)</button>` : ""}
+                    ${pdfUri ? `<button type="button" class="gold-btn" style="min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;" onclick="downloadWebPdfByKey('${esc(mat.sourcePdfAssetKey).replace(/'/g, "\\'")}','${esc(pdfName).replace(/'/g, "\\'")}')">⬇️ Download PDF</button>` : ""}
                   </div>
                 ` : `
                   <div style="margin-top:8px;font-size:12px;color:var(--text-muted);font-weight:600;">

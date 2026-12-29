@@ -24,7 +24,7 @@ data class AppPreferences(
     val notifyTestReminders: Boolean = true,
     val notifyUploadApprovals: Boolean = true,
     val privateUploadsByDefault: Boolean = true,
-    val allowPdfDownloads: Boolean = false
+    val allowPdfDownloads: Boolean = true
 )
 
 interface AppPreferencesStore {
@@ -66,7 +66,7 @@ class PreferencesManager(private val context: Context) : AppPreferencesStore {
             notifyTestReminders = prefs[Keys.NOTIFY_TEST_REMINDERS] ?: true,
             notifyUploadApprovals = prefs[Keys.NOTIFY_UPLOAD_APPROVALS] ?: true,
             privateUploadsByDefault = prefs[Keys.UPLOAD_DEFAULT_PRIVATE] ?: true,
-            allowPdfDownloads = prefs[Keys.ALLOW_PDF_DOWNLOADS] ?: false
+            allowPdfDownloads = prefs[Keys.ALLOW_PDF_DOWNLOADS] ?: true
         )
     }
 

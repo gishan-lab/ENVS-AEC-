@@ -75,7 +75,7 @@ fun FirebaseAiNoticeBanner(
 fun PdfPagePreviewDialog(
     pdfPath: String,
     fileName: String,
-    allowDownload: Boolean = false,
+    allowDownload: Boolean = true,
     initialPage: Int = 0,
     onPageChanged: ((Int) -> Unit)? = null,
     onDownloadStatus: ((String) -> Unit)? = null,
@@ -86,20 +86,9 @@ fun PdfPagePreviewDialog(
     var currentPage by remember(pdfPath) { mutableIntStateOf(initialPage.coerceAtLeast(0)) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var isDownloaded by remember(pdfPath) { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
-
-    val savePdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { destUri: Uri? ->
-        if (destUri != null) {
-            scope.launch {
-                val res = PdfUtils.exportPdfToUri(context, pdfPath, destUri)
-                val msg = if (res.isSuccess) "PDF saved: $fileName" else (res.exceptionOrNull()?.message ?: "Download failed.")
-                exportStatus = msg
-                onDownloadStatus?.invoke(msg)
-            }
-        }
-    }
 
     LaunchedEffect(pdfPath, currentPage) {
         loading = true
@@ -114,7 +103,7 @@ fun PdfPagePreviewDialog(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(
-                    text = if (allowDownload) "Downloads enabled by Admin" else "View-only mode (downloads controlled by Admin)",
+                    text = if (allowDownload) "Tap Download to save directly to Downloads/EduNova" else "View-only mode",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,12 +164,46 @@ fun PdfPagePreviewDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (allowDownload) {
                     FilledTonalButton(
-                        onClick = { savePdfLauncher.launch(fileName.ifBlank { "study_material.pdf" }) },
+                        enabled = !isDownloading,
+                        onClick = {
+                            isDownloading = true
+                            scope.launch {
+                                val res = PdfUtils.savePdfToDownloads(
+                                    context = context,
+                                    sourcePath = pdfPath,
+                                    fileName = fileName.ifBlank { "study_material.pdf" }
+                                )
+                                isDownloading = false
+                                val msg = res.fold(
+                                    onSuccess = { saved ->
+                                        isDownloaded = true
+                                        "Saved: ${saved.locationLabel}/${saved.displayName}"
+                                    },
+                                    onFailure = { err ->
+                                        err.message ?: "Download failed."
+                                    }
+                                )
+                                exportStatus = msg
+                                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                onDownloadStatus?.invoke(msg)
+                            }
+                        },
                         modifier = Modifier.testTag("download_pdf_button")
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        if (isDownloading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                         Spacer(Modifier.width(4.dp))
-                        Text("Download")
+                        Text(if (isDownloaded) "Saved" else "Download")
                     }
                 }
                 TextButton(onClick = onDismiss) { Text("Close") }

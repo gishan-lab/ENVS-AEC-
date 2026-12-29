@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.data.local.*
 import com.example.domain.CertificateEligibilityStatus
 import com.example.domain.CertificateEngine
@@ -64,18 +65,28 @@ fun AchievementsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var activeCertificate by remember { mutableStateOf<StudentCertificateEntity?>(null) }
-    var certPendingSave by remember { mutableStateOf<StudentCertificateEntity?>(null) }
 
-    val saveCertPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        val cert = certPendingSave
-        if (uri != null && cert != null) {
-            viewModel.downloadOwnCertificateToUri(context, uri, cert.id) { _, msg ->
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    val saveCertificateDirectly: (StudentCertificateEntity) -> Unit = { cert ->
+        scope.launch {
+            val fileRes = com.example.util.PdfExportUtils.generateCertificatePdfFile(context, cert, certSettings)
+            val file = fileRes.getOrNull()
+            if (file == null) {
+                Toast.makeText(context, fileRes.exceptionOrNull()?.message ?: "Certificate generation failed.", Toast.LENGTH_SHORT).show()
+                return@launch
             }
+            val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                context = context,
+                sourcePath = file.absolutePath,
+                fileName = "EduNova_Certificate_${cert.id}.pdf"
+            )
+            val msg = saved.fold(
+                onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
+                onFailure = { it.message ?: "Failed saving PDF." }
+            )
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -280,10 +291,7 @@ fun AchievementsScreen(
                                     Text("View Certificate")
                                 }
                                 OutlinedButton(
-                                    onClick = {
-                                        certPendingSave = validCert
-                                        saveCertPdfLauncher.launch("EduNova_Certificate_${validCert.id}.pdf")
-                                    },
+                                    onClick = { saveCertificateDirectly(validCert) },
                                     modifier = Modifier.weight(1f).testTag("download_certificate_pdf_btn_${validCert.id}")
                                 ) {
                                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -420,8 +428,7 @@ fun AchievementsScreen(
             branding = branding,
             certSettings = certSettings,
             onDownloadPdf = {
-                certPendingSave = cert
-                saveCertPdfLauncher.launch("EduNova_Certificate_${cert.id}.pdf")
+                saveCertificateDirectly(cert)
             },
             onShare = {
                 val shareText = buildString {

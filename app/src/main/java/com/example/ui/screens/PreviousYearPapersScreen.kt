@@ -342,23 +342,6 @@ private fun PyqPaperDetailView(
 
     var activeTab by remember(paper.id) { mutableStateOf(PyqViewerTab.QUESTION_PAPER) }
     var previewPdfPair by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingSaveFile by remember { mutableStateOf<File?>(null) }
-
-    val savePdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        val src = pendingSaveFile
-        if (uri != null && src != null) {
-            scope.launch {
-                val res = PdfExportUtils.copyFileToUri(context, src, uri)
-                Toast.makeText(
-                    context,
-                    if (res.isSuccess) "Question paper PDF saved." else "Failed saving PDF.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
 
     val importantList = remember(paper.importantQuestionsJson) {
         parseStringList(paper.importantQuestionsJson)
@@ -509,8 +492,16 @@ private fun PyqPaperDetailView(
                                     body = "${paper.questionPaperText}\n\nANSWERS & SOLUTIONS\n${paper.answerKeyText}"
                                 ).getOrNull()
                                 if (file != null) {
-                                    pendingSaveFile = file
-                                    savePdfLauncher.launch("EduNova_${paper.year}_Paper.pdf")
+                                    val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                                        context = context,
+                                        sourcePath = file.absolutePath,
+                                        fileName = "EduNova_${paper.year}_Paper.pdf"
+                                    )
+                                    val msg = saved.fold(
+                                        onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
+                                        onFailure = { it.message ?: "Failed saving PDF." }
+                                    )
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },

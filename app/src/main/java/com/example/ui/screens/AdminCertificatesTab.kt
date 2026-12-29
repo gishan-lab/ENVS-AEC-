@@ -57,7 +57,6 @@ fun AdminCertificatesTab(
     var correctionReason by remember { mutableStateOf("") }
 
     var previewCert by remember { mutableStateOf<StudentCertificateEntity?>(null) }
-    var pendingSaveCert by remember { mutableStateOf<StudentCertificateEntity?>(null) }
 
     val signaturePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -67,39 +66,78 @@ fun AdminCertificatesTab(
         }
     }
 
-    val exportReportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val res = PdfExportUtils.writeAdminCertificateReportToUri(
-                    context = context,
-                    uri = uri,
-                    certificates = adminState.allCertificates,
-                    attempts = adminState.allAttempts
-                )
-                Toast.makeText(
-                    context,
-                    if (res.isSuccess) "Admin Certificate Report PDF exported." else "Report export failed.",
-                    Toast.LENGTH_SHORT
-                ).show()
+    val downloadAdminReportDirectly: () -> Unit = {
+        scope.launch {
+            val body = buildString {
+                appendLine("OFFICIAL EXAMINATION RESULTS & CERTIFICATE REGISTRY REPORT")
+                appendLine("Generated: ${com.example.domain.CertificateEngine.formatCertificateDate(System.currentTimeMillis())}")
+                appendLine("Total Verified Submissions: ${adminState.allAttempts.count { it.isVerified }}")
+                appendLine("Issued Certificates: ${adminState.allCertificates.size} (Valid: ${adminState.allCertificates.count { it.status == "VALID" }}, Revoked: ${adminState.allCertificates.count { it.status == "REVOKED" }})")
+                appendLine()
+                appendLine("ISSUED CERTIFICATES & AUTOMATIC RANKINGS")
+                appendLine("------------------------------------------------------------")
+                if (adminState.allCertificates.isEmpty()) {
+                    appendLine("No certificates issued yet.")
+                } else {
+                    adminState.allCertificates
+                        .sortedWith(compareBy<StudentCertificateEntity> { it.examTitle.ifBlank { it.title } }.thenBy { it.rank })
+                        .forEach { cert ->
+                            val examName = cert.examTitle.ifBlank { cert.title }
+                            val dateStr = com.example.domain.CertificateEngine.formatCertificateDate(cert.issuedAt)
+                            appendLine(
+                                "ID: ${cert.id} | Status: ${cert.status} | Rank: #${cert.rank} | " +
+                                    "Student: ${cert.studentName} | Exam: $examName | " +
+                                    "Marks: ${cert.marksObtained}/${cert.totalMarks} (${cert.percentage}%) | Issued: $dateStr"
+                            )
+                            if (!cert.revokedReason.isNullOrBlank()) {
+                                appendLine("   Revocation Reason: ${cert.revokedReason}")
+                            }
+                        }
+                }
             }
+            val fileRes = PdfExportUtils.generateFormattedDocumentPdfFile(
+                context = context,
+                fileNamePrefix = "EduNova_Certificate_Report",
+                heading = "Super Admin Certificate & Ranking Report",
+                subtitle = "${com.example.util.BrandConstants.COLLEGE_NAME} • ${com.example.util.BrandConstants.PLATFORM_TITLE}",
+                body = body
+            )
+            val file = fileRes.getOrNull()
+            if (file == null) {
+                Toast.makeText(context, "Report export failed.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                context = context,
+                sourcePath = file.absolutePath,
+                fileName = "EduNova_Certificate_Report.pdf"
+            )
+            val msg = saved.fold(
+                onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
+                onFailure = { it.message ?: "Report export failed." }
+            )
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
-    val saveSingleCertLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        val c = pendingSaveCert
-        if (uri != null && c != null) {
-            scope.launch {
-                val res = PdfExportUtils.writeCertificateToUri(context, uri, c, certSettings)
-                Toast.makeText(
-                    context,
-                    if (res.isSuccess) "Certificate PDF exported." else "Failed saving PDF.",
-                    Toast.LENGTH_SHORT
-                ).show()
+    val downloadSingleCertDirectly: (StudentCertificateEntity) -> Unit = { c ->
+        scope.launch {
+            val fileRes = PdfExportUtils.generateCertificatePdfFile(context, c, certSettings)
+            val file = fileRes.getOrNull()
+            if (file == null) {
+                Toast.makeText(context, "Failed saving PDF.", Toast.LENGTH_SHORT).show()
+                return@launch
             }
+            val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                context = context,
+                sourcePath = file.absolutePath,
+                fileName = "EduNova_Certificate_${c.id}.pdf"
+            )
+            val msg = saved.fold(
+                onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
+                onFailure = { it.message ?: "Failed saving PDF." }
+            )
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -140,7 +178,7 @@ fun AdminCertificatesTab(
                         color = Color(0xFFF7C331)
                     )
                     Button(
-                        onClick = { exportReportLauncher.launch("EduNova_Certificate_Report.pdf") },
+                        onClick = downloadAdminReportDirectly,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7C331), contentColor = Color(0xFF071D4E)),
                         modifier = Modifier.fillMaxWidth().testTag("admin_export_cert_report_btn")
                     ) {
@@ -436,8 +474,7 @@ fun AdminCertificatesTab(
             branding = branding,
             certSettings = certSettings,
             onDownloadPdf = {
-                pendingSaveCert = cert
-                saveSingleCertLauncher.launch("EduNova_Certificate_${cert.id}.pdf")
+                downloadSingleCertDirectly(cert)
             },
             onShare = {},
             onVerifyClick = { previewCert = null },

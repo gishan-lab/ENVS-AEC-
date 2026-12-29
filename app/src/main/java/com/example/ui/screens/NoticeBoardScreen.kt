@@ -57,23 +57,6 @@ fun NoticeBoardScreen(
     var selectedFilter by remember { mutableStateOf(NoticeCategoryFilter.ALL) }
     var expandedNoticeId by remember { mutableStateOf<String?>(null) }
     var previewPdfPair by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingSaveFile by remember { mutableStateOf<File?>(null) }
-
-    val savePdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        val src = pendingSaveFile
-        if (uri != null && src != null) {
-            scope.launch {
-                val res = PdfExportUtils.copyFileToUri(context, src, uri)
-                Toast.makeText(
-                    context,
-                    if (res.isSuccess) "College notice PDF saved." else "Failed saving PDF.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
 
     BackHandler { onBack() }
 
@@ -178,8 +161,16 @@ fun NoticeBoardScreen(
                                     body = "${notice.summary}\n\n${notice.body}"
                                 ).getOrNull()
                                 if (file != null) {
-                                    pendingSaveFile = file
-                                    savePdfLauncher.launch("College_Notice_${notice.id}.pdf")
+                                    val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                                        context = context,
+                                        sourcePath = file.absolutePath,
+                                        fileName = "College_Notice_${notice.id}.pdf"
+                                    )
+                                    val msg = saved.fold(
+                                        onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
+                                        onFailure = { it.message ?: "Failed saving PDF." }
+                                    )
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }

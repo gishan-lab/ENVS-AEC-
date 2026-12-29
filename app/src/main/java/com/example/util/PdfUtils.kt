@@ -1,12 +1,16 @@
 package com.example.util
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.security.SecurityUtils
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +27,18 @@ data class ValidatedPdfResult(
     val extractedSnippet: String,
     val hasUnreadableWarning: Boolean,
     val warningReason: String
+)
+
+data class SavedPdfResult(
+    val uri: Uri,
+    val displayName: String,
+    val locationLabel: String
+)
+
+data class BatchPdfDownloadResult(
+    val successCount: Int,
+    val failedCount: Int,
+    val locationLabel: String
 )
 
 object PdfUtils {
@@ -198,6 +214,136 @@ object PdfUtils {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    fun sanitizePdfFileName(rawName: String): String {
+        val base = SecurityUtils.sanitizeFileName(rawName.trim().ifBlank { "EduNova_Document.pdf" })
+        val withoutDuplicateExt = if (base.lowercase().endsWith(".pdf")) base else "$base.pdf"
+        return withoutDuplicateExt.replace(Regex("\\.pdf\\.pdf$", RegexOption.IGNORE_CASE), ".pdf")
+    }
+
+    fun listBundledAssetPdfs(context: Context): List<String> {
+        return try {
+            context.assets.list("")
+                ?.filter { it.lowercase().endsWith(".pdf") }
+                ?.sorted()
+                ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun savePdfToDownloads(
+        context: Context,
+        sourcePath: String,
+        fileName: String
+    ): Result<SavedPdfResult> = withContext(Dispatchers.IO) {
+        val safeName = sanitizePdfFileName(fileName)
+        try {
+            val openSource = {
+                if (sourcePath.startsWith("asset://")) {
+                    context.assets.open(sourcePath.removePrefix("asset://"))
+                } else {
+                    val file = File(sourcePath)
+                    if (!file.exists()) {
+                        throw IllegalStateException("Source PDF file not found.")
+                    }
+                    file.inputStream()
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/EduNova")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return@withContext Result.failure(IllegalStateException("Unable to create file in Downloads."))
+
+                try {
+                    openSource().use { input ->
+                        resolver.openOutputStream(itemUri)?.use { output ->
+                            input.copyTo(output)
+                        } ?: throw IllegalStateException("Unable to open Downloads output stream.")
+                    }
+                    val finishValues = ContentValues().apply {
+                        put(MediaStore.Downloads.IS_PENDING, 0)
+                    }
+                    resolver.update(itemUri, finishValues, null, null)
+                } catch (copyErr: Exception) {
+                    runCatching { resolver.delete(itemUri, null, null) }
+                    return@withContext Result.failure(copyErr)
+                }
+
+                Result.success(
+                    SavedPdfResult(
+                        uri = itemUri,
+                        displayName = safeName,
+                        locationLabel = "Downloads/EduNova"
+                    )
+                )
+            } else {
+                val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: File(context.filesDir, "downloads")
+                val targetDir = File(baseDir, "EduNova").apply { mkdirs() }
+                var destFile = File(targetDir, safeName)
+                if (destFile.exists()) {
+                    val stem = safeName.removeSuffix(".pdf")
+                    var suffix = 1
+                    while (destFile.exists() && suffix < 1000) {
+                        destFile = File(targetDir, "${stem}_$suffix.pdf")
+                        suffix++
+                    }
+                }
+                openSource().use { input ->
+                    FileOutputStream(destFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                Result.success(
+                    SavedPdfResult(
+                        uri = Uri.fromFile(destFile),
+                        displayName = destFile.name,
+                        locationLabel = "App Downloads/EduNova"
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun savePdfBatchToDownloads(
+        context: Context,
+        items: List<Pair<String, String>>
+    ): BatchPdfDownloadResult = withContext(Dispatchers.IO) {
+        var successCount = 0
+        var failedCount = 0
+        var locationLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Downloads/EduNova"
+        } else {
+            "App Downloads/EduNova"
+        }
+        for ((sourcePath, fileName) in items) {
+            val res = savePdfToDownloads(context, sourcePath, fileName)
+            res.fold(
+                onSuccess = { saved ->
+                    successCount++
+                    locationLabel = saved.locationLabel
+                },
+                onFailure = {
+                    failedCount++
+                }
+            )
+        }
+        BatchPdfDownloadResult(
+            successCount = successCount,
+            failedCount = failedCount,
+            locationLabel = locationLabel
+        )
     }
 
     private fun extractAsciiTextFromPdf(file: File): String {

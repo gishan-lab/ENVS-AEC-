@@ -21,9 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.audio.AudioLearningPlayerBar
 import com.example.audio.AudioSegment
 import com.example.audio.rememberAudioLearningManager
@@ -70,6 +73,8 @@ fun ChapterReadingScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val audioManager = rememberAudioLearningManager()
     var readerFilter by remember(chapter.id, initialFilter) { mutableStateOf(initialFilter) }
 
@@ -283,24 +288,65 @@ fun ChapterReadingScreen(
                         val chapterPdfMat = materials.firstOrNull { !it.sourcePdfPath.isNullOrBlank() }
                         if (chapterPdfMat?.sourcePdfPath != null) {
                             val pdfName = chapterPdfMat.sourcePdfName ?: chapter.sourcePdfName ?: "${chapter.title}.pdf"
-                            Surface(
-                                onClick = { onPreviewPdf(chapterPdfMat.sourcePdfPath, pdfName) },
-                                color = Color(0xFFFFF1F0),
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.fillMaxWidth().testTag("chapter_open_original_pdf")
+                            var isChapterPdfDownloading by remember(chapterPdfMat.sourcePdfPath) { mutableStateOf(false) }
+                            var isChapterPdfSaved by remember(chapterPdfMat.sourcePdfPath) { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                Surface(
+                                    onClick = { onPreviewPdf(chapterPdfMat.sourcePdfPath, pdfName) },
+                                    color = Color(0xFFFFF1F0),
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f).testTag("chapter_open_original_pdf")
                                 ) {
-                                    Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF File", tint = Color(0xFFD93025), modifier = Modifier.size(20.dp))
-                                    Text("PDF File", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFD93025))
-                                    if (isNewAddedPdf(chapterPdfMat.id, chapterPdfMat.createdAt) || isNewAddedPdf(chapter.id, chapter.createdAt)) {
-                                        NewAddedBadge()
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF File", tint = Color(0xFFD93025), modifier = Modifier.size(20.dp))
+                                        Text("PDF", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFD93025))
+                                        if (isNewAddedPdf(chapterPdfMat.id, chapterPdfMat.createdAt) || isNewAddedPdf(chapter.id, chapter.createdAt)) {
+                                            NewAddedBadge()
+                                        }
+                                        Text(pdfName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        Text("Open", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                     }
-                                    Text(pdfName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                    Text("Open", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                                FilledTonalIconButton(
+                                    enabled = !isChapterPdfDownloading,
+                                    onClick = {
+                                        isChapterPdfDownloading = true
+                                        scope.launch {
+                                            val res = com.example.util.PdfUtils.savePdfToDownloads(
+                                                context = context,
+                                                sourcePath = chapterPdfMat.sourcePdfPath,
+                                                fileName = pdfName
+                                            )
+                                            isChapterPdfDownloading = false
+                                            val msg = res.fold(
+                                                onSuccess = { saved ->
+                                                    isChapterPdfSaved = true
+                                                    "Saved: ${saved.locationLabel}/${saved.displayName}"
+                                                },
+                                                onFailure = { it.message ?: "Download failed." }
+                                            )
+                                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("chapter_download_original_pdf")
+                                ) {
+                                    if (isChapterPdfDownloading) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(
+                                            imageVector = if (isChapterPdfSaved) Icons.Default.CheckCircle else Icons.Default.Download,
+                                            contentDescription = "Download PDF",
+                                            tint = if (isChapterPdfSaved) Color(0xFF0E8A4B) else MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                         }

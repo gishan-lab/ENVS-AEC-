@@ -77,6 +77,9 @@ import com.example.ui.components.premiumTouchTilt
 import com.example.ui.components.staggeredEntrance
 import com.example.ui.components.subjectVisualStyleFor
 import com.example.util.LocalAppStrings
+import com.example.util.PdfUtils
+import android.widget.Toast
+import kotlinx.coroutines.launch
 
 private enum class StudyLibraryFilter(val label: String) {
     SUBJECTS("Subjects"),
@@ -95,6 +98,17 @@ private data class SubjectPdfEntry(
     val chapter: ChapterEntity?,
     val isNewAdded: Boolean = false
 )
+
+private fun formatAssetPdfTitle(assetFileName: String): String {
+    return assetFileName
+        .removeSuffix(".pdf")
+        .replace('_', ' ')
+        .split(' ')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+}
 
 @Composable
 fun StudyLibraryScreen(
@@ -273,6 +287,99 @@ fun StudyLibraryScreen(
             it.title.contains(searchQuery, ignoreCase = true) ||
                 it.subtitle.contains(searchQuery, ignoreCase = true) ||
                 it.fileName.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    val allLibraryPdfs = remember(subjectPdfsBySubjectId, context, searchQuery) {
+        val merged = linkedMapOf<String, SubjectPdfEntry>()
+        subjectPdfsBySubjectId.values.flatten().forEach { entry ->
+            val key = entry.pdfPath.lowercase()
+            if (key.isNotBlank() && !merged.containsKey(key)) {
+                merged[key] = entry
+            }
+        }
+        PdfUtils.listBundledAssetPdfs(context).forEach { assetName ->
+            val assetPath = "asset://$assetName"
+            val key = assetPath.lowercase()
+            if (!merged.containsKey(key)) {
+                merged[key] = SubjectPdfEntry(
+                    id = "asset_${assetName.removeSuffix(".pdf")}",
+                    title = formatAssetPdfTitle(assetName),
+                    subtitle = "Bundled PDF File • $assetName",
+                    pdfPath = assetPath,
+                    fileName = assetName,
+                    chapter = null
+                )
+            }
+        }
+        val list = merged.values.toList()
+        if (searchQuery.isBlank()) list
+        else list.filter {
+            it.title.contains(searchQuery, ignoreCase = true) ||
+                it.subtitle.contains(searchQuery, ignoreCase = true) ||
+                it.fileName.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    val scope = rememberCoroutineScope()
+    var selectedPdfIds by remember { mutableStateOf(setOf<String>()) }
+    var downloadingPdfIds by remember { mutableStateOf(setOf<String>()) }
+    var downloadedPdfIds by remember { mutableStateOf(setOf<String>()) }
+    var isBatchDownloading by remember { mutableStateOf(false) }
+
+    val triggerSinglePdfDownload: (SubjectPdfEntry) -> Unit = { entry ->
+        if (entry.id !in downloadingPdfIds) {
+            downloadingPdfIds = downloadingPdfIds + entry.id
+            scope.launch {
+                val res = PdfUtils.savePdfToDownloads(
+                    context = context,
+                    sourcePath = entry.pdfPath,
+                    fileName = entry.fileName
+                )
+                downloadingPdfIds = downloadingPdfIds - entry.id
+                res.fold(
+                    onSuccess = { saved ->
+                        downloadedPdfIds = downloadedPdfIds + entry.id
+                        Toast.makeText(
+                            context,
+                            "Downloaded: ${saved.locationLabel}/${saved.displayName}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onFailure = { err ->
+                        Toast.makeText(
+                            context,
+                            err.message ?: "Download failed.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            }
+        }
+    }
+
+    val triggerBatchPdfDownload: (List<SubjectPdfEntry>) -> Unit = { targets ->
+        if (targets.isNotEmpty() && !isBatchDownloading) {
+            isBatchDownloading = true
+            val targetIds = targets.map { it.id }.toSet()
+            downloadingPdfIds = downloadingPdfIds + targetIds
+            scope.launch {
+                val result = PdfUtils.savePdfBatchToDownloads(
+                    context = context,
+                    items = targets.map { it.pdfPath to it.fileName }
+                )
+                downloadingPdfIds = downloadingPdfIds - targetIds
+                if (result.successCount > 0) {
+                    downloadedPdfIds = downloadedPdfIds + targetIds
+                }
+                isBatchDownloading = false
+                val msg = if (result.failedCount == 0) {
+                    "${result.successCount} PDF saved to ${result.locationLabel}"
+                } else {
+                    "${result.successCount} saved, ${result.failedCount} failed (${result.locationLabel})"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -464,6 +571,87 @@ fun StudyLibraryScreen(
                                 testTag = "study_filter_my_uploads",
                                 modifier = Modifier.weight(1.12f)
                             )
+                        }
+                    }
+                }
+
+                // Prominent 1-Tap PDF Library & Multi-Download Banner Pill
+                item {
+                    ResponsiveContentFrame {
+                        val isPdfTabActive = libraryFilter == StudyLibraryFilter.PDF_LIBRARY
+                        Surface(
+                            onClick = {
+                                libraryFilter = if (isPdfTabActive) StudyLibraryFilter.SUBJECTS else StudyLibraryFilter.PDF_LIBRARY
+                            },
+                            color = if (isPdfTabActive) EnvsBrandPalette.NavyDeep else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(
+                                width = 1.2.dp,
+                                color = if (isPdfTabActive) EnvsBrandPalette.GoldBright else Color(0xFFD93025).copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
+                                .testTag("open_all_pdfs_download_tab")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    color = if (isPdfTabActive) Color.White.copy(alpha = 0.14f) else Color(0xFFFFEAE8),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = null,
+                                            tint = if (isPdfTabActive) EnvsBrandPalette.GoldBright else Color(0xFFD93025),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "All PDF Files (${allLibraryPdfs.size})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isPdfTabActive) Color.White else headlineColor
+                                    )
+                                    Text(
+                                        text = "Select & download PDFs directly to Downloads/EduNova",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isPdfTabActive) Color(0xFFD6E4FF) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Surface(
+                                    color = if (isPdfTabActive) EnvsBrandPalette.GoldBright else EnvsBrandPalette.NavyDeep,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPdfTabActive) Icons.Default.Check else Icons.Default.Download,
+                                            contentDescription = null,
+                                            tint = if (isPdfTabActive) EnvsBrandPalette.NavyDeep else Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isPdfTabActive) "Active" else "Select",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isPdfTabActive) EnvsBrandPalette.NavyDeep else Color.White
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -858,10 +1046,14 @@ fun StudyLibraryScreen(
                         }
                     }
 
-                    // Subject PDF Library
-                    if (currentSubjectPdfs.isNotEmpty() || libraryFilter == StudyLibraryFilter.PDF_LIBRARY) {
+                    // Subject / All PDF Library with Multi-Select & 1-Tap Direct Download
+                    val displayedPdfs = if (libraryFilter == StudyLibraryFilter.PDF_LIBRARY) allLibraryPdfs else currentSubjectPdfs
+                    if (displayedPdfs.isNotEmpty() || libraryFilter == StudyLibraryFilter.PDF_LIBRARY) {
                         item {
                             ResponsiveContentFrame {
+                                val displayedIds = displayedPdfs.map { it.id }.toSet()
+                                val selectedInView = displayedPdfs.filter { it.id in selectedPdfIds }
+                                val allSelected = displayedPdfs.isNotEmpty() && selectedInView.size == displayedPdfs.size
                                 Column(
                                     modifier = Modifier.padding(horizontal = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -872,68 +1064,144 @@ fun StudyLibraryScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "PDF Library • ${selectedSubject?.code ?: "All"}",
+                                            text = if (libraryFilter == StudyLibraryFilter.PDF_LIBRARY) {
+                                                "All PDF Downloads (${displayedPdfs.size})"
+                                            } else {
+                                                "PDF Library • ${selectedSubject?.code ?: "All"}"
+                                            },
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = headlineColor
                                         )
                                         Text(
-                                            text = "${currentSubjectPdfs.size} PDFs",
+                                            text = if (selectedInView.isNotEmpty()) "${selectedInView.size} selected" else "${displayedPdfs.size} PDFs",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    if (currentSubjectPdfs.isEmpty()) {
-                                        EmptyIllustrationCard("No approved PDFs published for ${selectedSubject?.name ?: "this subject"} yet.")
+
+                                    if (displayedPdfs.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            FilterChip(
+                                                selected = allSelected,
+                                                onClick = {
+                                                    selectedPdfIds = if (allSelected) {
+                                                        selectedPdfIds - displayedIds
+                                                    } else {
+                                                        selectedPdfIds + displayedIds
+                                                    }
+                                                },
+                                                label = { Text(if (allSelected) "Clear All" else "Select All (${displayedPdfs.size})") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (allSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("pdf_select_all_chip")
+                                            )
+                                            Button(
+                                                enabled = selectedInView.isNotEmpty() && !isBatchDownloading,
+                                                onClick = { triggerBatchPdfDownload(selectedInView) },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("download_selected_pdfs_button")
+                                            ) {
+                                                if (isBatchDownloading) {
+                                                    CircularProgressIndicator(
+                                                        color = MaterialTheme.colorScheme.onPrimary,
+                                                        modifier = Modifier.size(16.dp),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Saving...", maxLines = 1)
+                                                } else {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Download,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        text = if (selectedInView.isEmpty()) "Download Selected" else "Download (${selectedInView.size})",
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (displayedPdfs.isEmpty()) {
+                                        EmptyIllustrationCard("No PDFs match your search yet.")
                                     } else {
-                                        currentSubjectPdfs.forEach { pdf ->
+                                        displayedPdfs.forEach { pdf ->
                                             val isPdfBookmarked = student.bookmarks.any { it.targetId == pdf.id }
+                                            val isChecked = pdf.id in selectedPdfIds
+                                            val isRowDownloading = pdf.id in downloadingPdfIds
+                                            val isRowDownloaded = pdf.id in downloadedPdfIds
                                             Card(
-                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = if (isChecked) {
+                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surface
+                                                    }
+                                                ),
                                                 shape = RoundedCornerShape(16.dp),
-                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-                                                modifier = Modifier.fillMaxWidth()
+                                                border = BorderStroke(
+                                                    width = if (isChecked) 1.4.dp else 1.dp,
+                                                    color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("pdf_item_card_${pdf.id}")
                                             ) {
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable { previewPdfEntry = pdf }
-                                                        .padding(12.dp),
+                                                        .padding(start = 4.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
+                                                    Checkbox(
+                                                        checked = isChecked,
+                                                        onCheckedChange = { checked ->
+                                                            selectedPdfIds = if (checked) {
+                                                                selectedPdfIds + pdf.id
+                                                            } else {
+                                                                selectedPdfIds - pdf.id
+                                                            }
+                                                        },
+                                                        modifier = Modifier.testTag("pdf_checkbox_${pdf.id}")
+                                                    )
                                                     Surface(
                                                         color = Color(0xFFFFEAE8),
                                                         shape = RoundedCornerShape(10.dp),
-                                                        modifier = Modifier.size(42.dp)
+                                                        modifier = Modifier.size(38.dp)
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
                                                             Icon(
                                                                 imageVector = Icons.Default.PictureAsPdf,
                                                                 contentDescription = null,
-                                                                tint = Color(0xFFD93025)
+                                                                tint = Color(0xFFD93025),
+                                                                modifier = Modifier.size(20.dp)
                                                             )
                                                         }
                                                     }
+                                                    Spacer(Modifier.width(4.dp))
                                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                         Row(
                                                             verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                         ) {
-                                                            Surface(
-                                                                color = Color(0xFFFFEAE8),
-                                                                shape = RoundedCornerShape(6.dp),
-                                                                border = BorderStroke(0.8.dp, Color(0xFFD93025).copy(alpha = 0.45f))
-                                                            ) {
-                                                                Text(
-                                                                    text = "PDF File",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = Color(0xFFD93025),
-                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                                )
-                                                            }
                                                             if (pdf.isNewAdded) {
                                                                 NewAddedBadge()
                                                             }
@@ -948,9 +1216,9 @@ fun StudyLibraryScreen(
                                                             )
                                                         }
                                                         Text(
-                                                            text = pdf.subtitle,
+                                                            text = if (isRowDownloaded) "Saved to Downloads/EduNova • ${pdf.fileName}" else pdf.subtitle,
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            color = if (isRowDownloaded) Color(0xFF0E8A4B) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
@@ -977,17 +1245,23 @@ fun StudyLibraryScreen(
                                                             )
                                                         }
                                                     }
-                                                    Surface(
-                                                        color = EnvsBrandPalette.NavyDeep,
-                                                        shape = RoundedCornerShape(14.dp)
+                                                    FilledTonalIconButton(
+                                                        enabled = !isRowDownloading,
+                                                        onClick = { triggerSinglePdfDownload(pdf) },
+                                                        modifier = Modifier.testTag("download_pdf_${pdf.id}")
                                                     ) {
-                                                        Text(
-                                                            text = "Open",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = Color.White,
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                        )
+                                                        if (isRowDownloading) {
+                                                            CircularProgressIndicator(
+                                                                modifier = Modifier.size(18.dp),
+                                                                strokeWidth = 2.dp
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                imageVector = if (isRowDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
+                                                                contentDescription = "Download ${pdf.fileName}",
+                                                                tint = if (isRowDownloaded) Color(0xFF0E8A4B) else EnvsBrandPalette.NavyDeep
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
