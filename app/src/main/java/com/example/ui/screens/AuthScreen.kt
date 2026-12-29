@@ -131,7 +131,7 @@ fun AuthScreen(
     var loginEmailOrPhone by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
     var loginPasswordVisible by remember { mutableStateOf(false) }
-    var useOpenAllCollegeSignup by remember { mutableStateOf(false) }
+    var useOpenAllCollegeSignup by remember { mutableStateOf(true) }
     var regFullName by remember { mutableStateOf(TextFieldValue("")) }
     var regMobile by remember { mutableStateOf(TextFieldValue("")) }
     var regDob by remember { mutableStateOf(TextFieldValue("")) }
