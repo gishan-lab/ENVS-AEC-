@@ -75,7 +75,13 @@ fun CloudSyncCard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val syncRepo = remember(context) { FirestoreSyncRepository(context) }
+    val syncRepo = remember(context) {
+        try {
+            FirestoreSyncRepository(context)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     var firebaseUser by remember { mutableStateOf(try { Firebase.auth.currentUser } catch (_: Exception) { null }) }
     var isSigningIn by remember { mutableStateOf(false) }
@@ -209,9 +215,10 @@ fun CloudSyncCard(
                     var cloudBookmarkCount by remember { mutableIntStateOf(0) }
                     var cloudAiNoteCount by remember { mutableIntStateOf(0) }
 
-                    LaunchedEffect(signedInUid) {
+                    LaunchedEffect(syncRepo, signedInUid) {
+                        val repo = syncRepo ?: return@LaunchedEffect
                         launch {
-                            syncRepo.observeBookmarks(signedInUid)
+                            repo.observeBookmarks(signedInUid)
                                 .catch { err ->
                                     val fsErr = generateSequence(err) { it.cause }
                                         .filterIsInstance<FirebaseFirestoreException>()
@@ -222,7 +229,7 @@ fun CloudSyncCard(
                                 .collect { cloudBookmarkCount = it.size }
                         }
                         launch {
-                            syncRepo.observeAiNotes(signedInUid)
+                            repo.observeAiNotes(signedInUid)
                                 .catch { err ->
                                     val fsErr = generateSequence(err) { it.cause }
                                         .filterIsInstance<FirebaseFirestoreException>()
@@ -290,11 +297,16 @@ fun CloudSyncCard(
                     ) {
                         Button(
                             onClick = {
+                                val repo = syncRepo
+                                if (repo == null) {
+                                    errorText = "Cloud sync is unavailable in this build (add app/google-services.json)."
+                                    return@Button
+                                }
                                 isSyncing = true
                                 errorText = null
                                 statusText = null
                                 scope.launch {
-                                    val profileResult = syncRepo.upsertUserProfile(
+                                    val profileResult = repo.upsertUserProfile(
                                         displayName = localUser.fullName.ifBlank { firebaseUser?.displayName ?: "Student" },
                                         email = firebaseUser?.email ?: localUser.email,
                                         studentId = localUser.studentId,
@@ -308,7 +320,7 @@ fun CloudSyncCard(
                                     var failed: Throwable? = profileResult.exceptionOrNull()
                                     if (failed == null) {
                                         for (bm in bookmarks.take(40)) {
-                                            val r = syncRepo.saveBookmark(
+                                            val r = repo.saveBookmark(
                                                 bookmarkId = bm.id,
                                                 title = bm.title,
                                                 subtitle = bm.subtitle,

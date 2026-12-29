@@ -155,7 +155,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 val context = androidx.compose.ui.platform.LocalContext.current
-                                val registrationRepo = remember(context) { RegistrationRepository(context) }
+                                val registrationRepo = remember(context) {
+                                    try {
+                                        RegistrationRepository(context)
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                }
                                 var firebaseUser by remember {
                                     mutableStateOf(try { Firebase.auth.currentUser } catch (_: Exception) { null })
                                 }
@@ -168,16 +174,13 @@ class MainActivity : ComponentActivity() {
                                     onDispose { auth?.removeAuthStateListener(listener) }
                                 }
 
-                                val isCloudAdmin = firebaseUser != null &&
+                                val isCloudAdmin = registrationRepo != null &&
+                                    firebaseUser != null &&
                                     isAdminOwnerEmail(firebaseUser?.email) &&
                                     (firebaseUser?.isEmailVerified == true)
 
                                 var cloudRegistration by remember(firebaseUser?.uid) {
                                     mutableStateOf<com.example.data.cloud.CloudRegistration?>(null)
-                                }
-                                var paymentConfig by remember { mutableStateOf(PaymentConfig()) }
-                                var isLoadingRegistration by remember(firebaseUser?.uid) {
-                                    mutableStateOf(firebaseUser != null)
                                 }
                                 var showCloudAdmin by remember { mutableStateOf(false) }
 
@@ -188,86 +191,74 @@ class MainActivity : ComponentActivity() {
                                     catalog.semesters.find { it.id == user.semesterId }?.title.orEmpty()
                                 }
 
-                                LaunchedEffect(firebaseUser?.uid, user.id) {
-                                    val fb = firebaseUser
-                                    if (fb == null) {
+                                // Silently sync user record to owner's Firestore DB only when Firebase is initialized & signed in
+                                LaunchedEffect(registrationRepo, firebaseUser?.uid, user.id) {
+                                    val repo = registrationRepo ?: return@LaunchedEffect
+                                    val fb = firebaseUser ?: run {
                                         cloudRegistration = null
-                                        isLoadingRegistration = false
                                         return@LaunchedEffect
                                     }
-                                    isLoadingRegistration = true
                                     launch {
-                                        registrationRepo.observePaymentConfig()
-                                            .catch { /* fallback default */ }
-                                            .collect { paymentConfig = it }
+                                        try {
+                                            repo.ensureRegistrationRecord(
+                                                displayName = user.fullName,
+                                                phone = user.phone,
+                                                studentId = user.studentId,
+                                                courseCode = userCourseCode,
+                                                semesterTitle = userSemesterTitle,
+                                                subjectName = user.subjectName,
+                                                completedChapters = studentState.completions.size,
+                                                quizAttempts = studentState.attempts.size
+                                            )
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            // Keep app open and free even if cloud sync fails
+                                        }
                                     }
                                     launch {
-                                        registrationRepo.ensureRegistrationRecord(
-                                            displayName = user.fullName,
-                                            phone = user.phone,
-                                            studentId = user.studentId,
-                                            courseCode = userCourseCode,
-                                            semesterTitle = userSemesterTitle,
-                                            subjectName = user.subjectName,
-                                            completedChapters = studentState.completions.size,
-                                            quizAttempts = studentState.attempts.size
-                                        )
-                                    }
-                                    launch {
-                                        registrationRepo.observeMyRegistration(fb.uid)
+                                        repo.observeMyRegistration(fb.uid)
                                             .catch { err ->
                                                 if (err is CancellationException) throw err
-                                                isLoadingRegistration = false
                                             }
                                             .collect { reg ->
                                                 cloudRegistration = reg
-                                                isLoadingRegistration = false
                                             }
                                     }
                                 }
 
-                                // Sync live study activity stats to owner's Firestore database
                                 LaunchedEffect(
+                                    registrationRepo,
                                     firebaseUser?.uid,
                                     studentState.completions.size,
                                     studentState.attempts.size,
                                     cloudRegistration?.paymentStatus
                                 ) {
+                                    val repo = registrationRepo ?: return@LaunchedEffect
                                     val fb = firebaseUser
                                     if (fb != null && cloudRegistration != null) {
-                                        registrationRepo.updateActivityStats(
-                                            completedChapters = studentState.completions.size,
-                                            quizAttempts = studentState.attempts.size,
-                                            studentId = user.studentId,
-                                            courseCode = userCourseCode,
-                                            semesterTitle = userSemesterTitle,
-                                            subjectName = user.subjectName,
-                                            phone = user.phone
-                                        )
+                                        try {
+                                            repo.updateActivityStats(
+                                                completedChapters = studentState.completions.size,
+                                                quizAttempts = studentState.attempts.size,
+                                                studentId = user.studentId,
+                                                courseCode = userCourseCode,
+                                                semesterTitle = userSemesterTitle,
+                                                subjectName = user.subjectName,
+                                                phone = user.phone
+                                            )
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            // Non-fatal background sync error
+                                        }
                                     }
                                 }
 
-                                val isRegistrationUnlocked = isCloudAdmin ||
-                                    (cloudRegistration?.paymentStatus == PAYMENT_STATUS_PAID)
-
-                                if (showCloudAdmin && isCloudAdmin) {
+                                if (showCloudAdmin && isCloudAdmin && registrationRepo != null) {
                                     CloudUsersAdminScreen(
                                         registrationRepo = registrationRepo,
                                         onBack = { showCloudAdmin = false }
-                                    )
-                                } else if (!isRegistrationUnlocked) {
-                                    RegistrationPaymentGateScreen(
-                                        localUser = user,
-                                        firebaseUser = firebaseUser,
-                                        registration = cloudRegistration,
-                                        paymentConfig = paymentConfig,
-                                        isLoadingRegistration = isLoadingRegistration,
-                                        branding = branding,
-                                        languageCode = preferences.language.code,
-                                        registrationRepo = registrationRepo,
-                                        onBackToLocalAuth = { viewModel.logout() },
-                                        onAdminBypass = { /* state reacts automatically */ },
-                                        onUnlocked = { /* state reacts automatically */ }
                                     )
                                 } else {
                                 val navController = rememberNavController()
