@@ -1060,6 +1060,7 @@ abstract class ScholarDatabase : RoomDatabase() {
             if (dao.getCollegeNoticeCount() == 0) {
                 dao.insertCollegeNotices(defaultCollegeNotices())
             }
+            CuExamRoutine2026SeedData.seedIfMissing(dao)
             if (dao.getCertificateSettings() == null) {
                 dao.upsertCertificateSettings(CertificateSettingsEntity())
             }
@@ -1307,6 +1308,7 @@ abstract class ScholarDatabase : RoomDatabase() {
             val now = System.currentTimeMillis()
             val dayMs = 86_400_000L
             return listOf(
+                CuExamRoutine2026SeedData.buildNoticeEntity(),
                 CollegeNoticeEntity(
                     id = "notice_exam_routine_sem1",
                     title = "Semester-I ENVS, AEC & Core Examination Routine Published",

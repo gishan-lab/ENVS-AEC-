@@ -468,12 +468,33 @@ fun HomeDashboardScreen(
     if (showExamRoutineDialog) {
         AlertDialog(
             onDismissRequest = { showExamRoutineDialog = false },
-            title = { Text("Exam Routine & Schedules") },
+            title = { Text("পরীক্ষার রুটিন (Exam Routine)") },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "CU সেমিস্টার-১ পরীক্ষা ২০২৬ (সংক্ষিপ্ত বাংলা তালিকা)",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text("• ৫ জানু ২০২৭ (মঙ্গল) — AEC (নিজের কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("• ৬ জানু ২০২৭ (বুধ) — ENVS (নিজের কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("• ৭ জানু ২০২৭ (বৃহঃ) — Constitutional Values (নিজের কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("• ৯ ও ১১ জানু ২০২৭ — DSCC-1 ও SEC-1 (অন্য কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("• ১৮–২১ জানু ২০২৭ — 3Y Core-1 / B.Com (অন্য কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("• ২২ ও ২৫ জানু ২০২৭ — Minor MN-1 (নিজের কলেজ)", style = MaterialTheme.typography.bodySmall)
+                            Text("সময়: Morning ৯টা | Day ১টা | Evening ৬টা", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     if (examRoutineNotices.isEmpty()) {
                         Text("No exam routine notices published for your institution yet. Check the Notice Board for future updates.")
                     } else {
@@ -494,7 +515,7 @@ fun HomeDashboardScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showExamRoutineDialog = false; onOpenNoticeBoard() }) { Text("Open Notice Board") }
+                TextButton(onClick = { showExamRoutineDialog = false; onOpenNoticeBoard() }) { Text("সম্পূর্ণ রুটিন দেখুন") }
             },
             dismissButton = {
                 TextButton(onClick = { showExamRoutineDialog = false }) { Text("Close") }

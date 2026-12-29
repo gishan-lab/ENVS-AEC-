@@ -368,6 +368,9 @@ interface ScholarDao {
     @Query("SELECT COUNT(*) FROM college_notices")
     suspend fun getCollegeNoticeCount(): Int
 
+    @Query("SELECT * FROM college_notices WHERE id = :noticeId LIMIT 1")
+    suspend fun getCollegeNoticeById(noticeId: String): CollegeNoticeEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCollegeNotice(notice: CollegeNoticeEntity)
 

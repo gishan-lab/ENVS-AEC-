@@ -116,6 +116,31 @@ fun NoticeBoardScreen(
                 }
             }
 
+            if (selectedFilter == NoticeCategoryFilter.ALL || selectedFilter == NoticeCategoryFilter.EXAM_ROUTINE) {
+                item(key = "cu_exam_routine_2026_bn_card") {
+                    com.example.ui.components.CuExamRoutineBengaliCard(
+                        onViewPdf = {
+                            previewPdfPair = com.example.data.local.CuExamRoutine2026SeedData.ASSET_PDF_PATH to
+                                com.example.data.local.CuExamRoutine2026SeedData.PDF_FILE_NAME
+                        },
+                        onDownloadPdf = {
+                            scope.launch {
+                                val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                                    context = context,
+                                    sourcePath = com.example.data.local.CuExamRoutine2026SeedData.ASSET_PDF_PATH,
+                                    fileName = com.example.data.local.CuExamRoutine2026SeedData.PDF_FILE_NAME
+                                )
+                                val msg = saved.fold(
+                                    onSuccess = { "সেভ হয়েছে: ${it.locationLabel}/${it.displayName}" },
+                                    onFailure = { it.message ?: "ডাউনলোড ব্যর্থ হয়েছে।" }
+                                )
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+            }
+
             if (visibleNotices.isEmpty()) {
                 item {
                     EmptyIllustrationCard("No college notices published in this category yet.")
@@ -131,8 +156,9 @@ fun NoticeBoardScreen(
                             expandedNoticeId = if (isExpanded) null else notice.id
                         },
                         onViewPdf = {
-                            if (!notice.pdfPath.isNullOrBlank() && File(notice.pdfPath).exists()) {
-                                previewPdfPair = notice.pdfPath to (notice.pdfFileName ?: "${notice.title}.pdf")
+                            val pdfPath = notice.pdfPath
+                            if (!pdfPath.isNullOrBlank() && (pdfPath.startsWith("asset://") || File(pdfPath).exists())) {
+                                previewPdfPair = pdfPath to (notice.pdfFileName ?: "${notice.title}.pdf")
                             } else {
                                 scope.launch {
                                     val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
@@ -151,7 +177,21 @@ fun NoticeBoardScreen(
                         },
                         onSavePdf = {
                             scope.launch {
-                                val existing = notice.pdfPath?.let(::File)?.takeIf { it.exists() }
+                                val pdfPath = notice.pdfPath
+                                if (!pdfPath.isNullOrBlank() && pdfPath.startsWith("asset://")) {
+                                    val saved = com.example.util.PdfUtils.savePdfToDownloads(
+                                        context = context,
+                                        sourcePath = pdfPath,
+                                        fileName = notice.pdfFileName ?: "CU_Sem1_Exam_Routine_2026_CCF.pdf"
+                                    )
+                                    val msg = saved.fold(
+                                        onSuccess = { "সেভ হয়েছে: ${it.locationLabel}/${it.displayName}" },
+                                        onFailure = { it.message ?: "Failed saving PDF." }
+                                    )
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    return@launch
+                                }
+                                val existing = pdfPath?.let(::File)?.takeIf { it.exists() }
                                 val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
                                 val file = existing ?: PdfExportUtils.generateFormattedDocumentPdfFile(
                                     context = context,
@@ -164,7 +204,7 @@ fun NoticeBoardScreen(
                                     val saved = com.example.util.PdfUtils.savePdfToDownloads(
                                         context = context,
                                         sourcePath = file.absolutePath,
-                                        fileName = "College_Notice_${notice.id}.pdf"
+                                        fileName = notice.pdfFileName ?: "College_Notice_${notice.id}.pdf"
                                     )
                                     val msg = saved.fold(
                                         onSuccess = { "Saved: ${it.locationLabel}/${it.displayName}" },
