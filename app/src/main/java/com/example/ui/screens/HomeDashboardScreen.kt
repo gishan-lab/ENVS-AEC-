@@ -281,7 +281,8 @@ fun HomeDashboardScreen(
                 )
             }
             .sortedWith(
-                compareByDescending<CollegeNoticeEntity> { it.isPinned }
+                compareByDescending<CollegeNoticeEntity> { it.id == com.example.data.local.CuExamRoutine2026SeedData.NOTICE_ID }
+                    .thenByDescending { it.isPinned }
                     .thenByDescending { it.publishedAt }
             )
     }

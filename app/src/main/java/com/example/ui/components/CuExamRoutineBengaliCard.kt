@@ -368,23 +368,27 @@ fun CuExamRoutineBengaliCard(
                 ) {
                     OutlinedButton(
                         onClick = onViewPdf,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("cu_routine_view_pdf_btn")
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("মূল PDF দেখুন", maxLines = 1)
+                        Spacer(Modifier.width(5.dp))
+                        Text("মূল PDF", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = onDownloadPdf,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("cu_routine_download_pdf_btn")
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("PDF ডাউনলোড", maxLines = 1)
+                        Spacer(Modifier.width(5.dp))
+                        Text("ডাউনলোড", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }

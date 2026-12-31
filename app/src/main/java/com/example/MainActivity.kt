@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     LocalAppStrings provides strings,
                     LocalAuthStrings provides authStrings
                 ) {
+                    var isNoticeBoardVisible by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (showSplash) {
                             BrandSplashScreen(
@@ -340,6 +341,10 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 } else if (showNoticeBoard) {
+                                    DisposableEffect(Unit) {
+                                        isNoticeBoardVisible = true
+                                        onDispose { isNoticeBoardVisible = false }
+                                    }
                                     Box(modifier = Modifier.fillMaxSize()) {
                                         NoticeBoardScreen(
                                             catalog = catalog,
@@ -628,7 +633,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val activeUserForAi = currentUser
-                        if (!showSplash && activeUserForAi != null) {
+                        if (!showSplash && activeUserForAi != null && !isNoticeBoardVisible) {
                             FloatingAiAgentOverlay(
                                 aiRepository = viewModel.aiRepository,
                                 catalog = catalog,

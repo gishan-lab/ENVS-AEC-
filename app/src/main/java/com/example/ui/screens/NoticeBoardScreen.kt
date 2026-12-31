@@ -21,10 +21,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
 import com.example.data.local.BrandingSettingsEntity
 import com.example.data.local.CollegeNoticeEntity
 import com.example.ui.AcademicCatalogState
@@ -61,9 +63,15 @@ fun NoticeBoardScreen(
     BackHandler { onBack() }
 
     val visibleNotices = remember(catalog.collegeNotices, selectedFilter) {
-        catalog.collegeNotices.filter { notice ->
-            selectedFilter == NoticeCategoryFilter.ALL || notice.category == selectedFilter.key
-        }
+        catalog.collegeNotices
+            .filter { notice ->
+                selectedFilter == NoticeCategoryFilter.ALL || notice.category == selectedFilter.key
+            }
+            .sortedWith(
+                compareByDescending<CollegeNoticeEntity> { it.id == com.example.data.local.CuExamRoutine2026SeedData.NOTICE_ID }
+                    .thenByDescending { it.isPinned }
+                    .thenByDescending { it.publishedAt }
+            )
     }
 
     Column(
@@ -97,7 +105,7 @@ fun NoticeBoardScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -237,16 +245,37 @@ private fun NoticeBoardCard(
     val dateLabel = remember(notice.publishedAt) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(notice.publishedAt))
     }
-    val categoryColor = when (notice.category) {
-        "EXAM_ROUTINE" -> Color(0xFF0A2E73)
-        "HOLIDAY" -> Color(0xFF0E7C5B)
-        "PDF_NOTICE" -> Color(0xFFD93025)
-        else -> Color(0xFFB56E00)
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.3f
+    val isFeaturedCuRoutine = notice.id == com.example.data.local.CuExamRoutine2026SeedData.NOTICE_ID
+    val (categoryColor, categoryBg) = when (notice.category) {
+        "EXAM_ROUTINE" -> if (isDarkTheme) {
+            Color(0xFF93C5FD) to Color(0xFF1E3A8A).copy(alpha = 0.55f)
+        } else {
+            Color(0xFF0A2E73) to Color(0xFF0A2E73).copy(alpha = 0.12f)
+        }
+        "HOLIDAY" -> if (isDarkTheme) {
+            Color(0xFF6EE7B7) to Color(0xFF065F46).copy(alpha = 0.45f)
+        } else {
+            Color(0xFF0E7C5B) to Color(0xFF0E7C5B).copy(alpha = 0.12f)
+        }
+        "PDF_NOTICE" -> if (isDarkTheme) {
+            Color(0xFFFCA5A5) to Color(0xFF7F1D1D).copy(alpha = 0.45f)
+        } else {
+            Color(0xFFD93025) to Color(0xFFD93025).copy(alpha = 0.12f)
+        }
+        else -> if (isDarkTheme) {
+            Color(0xFFFCD34D) to Color(0xFF78350F).copy(alpha = 0.45f)
+        } else {
+            Color(0xFFB56E00) to Color(0xFFB56E00).copy(alpha = 0.12f)
+        }
     }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = MaterialTheme.shapes.large,
+        border = if (isFeaturedCuRoutine) {
+            BorderStroke(1.5.dp, Color(0xFFF7C331).copy(alpha = 0.85f))
+        } else null,
         elevation = CardDefaults.cardElevation(defaultElevation = if (notice.isPinned) 2.dp else 1.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -271,7 +300,7 @@ private fun NoticeBoardCard(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                color = categoryColor.copy(alpha = 0.12f),
+                                color = categoryBg,
                                 shape = MaterialTheme.shapes.small
                             ) {
                                 Text(
@@ -282,14 +311,46 @@ private fun NoticeBoardCard(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
+                            if (isFeaturedCuRoutine) {
+                                Surface(
+                                    color = Color(0xFFF7C331),
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        text = "NEW",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF071D4E),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             if (notice.isPinned) {
-                                Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = Color(0xFFD99800), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = Color(0xFFF7C331), modifier = Modifier.size(16.dp))
                             }
                         }
                         Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(notice.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(notice.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        Text(
+                            text = if (isExpanded) "সংক্ষিপ্ত করুন" else "পুরো নোটিশ পড়ুন",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDarkTheme) Color(0xFFF7C331) else MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = if (isDarkTheme) Color(0xFFF7C331) else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 

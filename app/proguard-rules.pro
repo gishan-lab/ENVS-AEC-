@@ -19,3 +19,30 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep Room entities, DAOs, and database classes
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+
+# Keep @Keep annotated members and Firestore POJO models
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keep class com.example.data.local.** { *; }
+-keep class com.example.data.cloud.** { *; }
+
+# Keep Kotlin Serialization metadata if present
+-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
+-keepclassmembers class * {
+    @com.google.firebase.firestore.PropertyName <methods>;
+    @com.google.firebase.firestore.PropertyName <fields>;
+}
+
+# Keep Credential Manager / Google Identity classes
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+
